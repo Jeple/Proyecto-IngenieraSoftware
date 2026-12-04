@@ -88,3 +88,22 @@ Detalles técnicos añadidos al agente:
 - Voz (Deepgram real, contexto compacto): consulta con herramienta 6,0 s; reserva 8,1 s.
 - Datos: planilla limpia (0 órdenes / 0 despachos / 0 bitácora).
 - Paquete de integración: `integracion-farmacia-20261204i.tgz` (hash verificado).
+
+
+## Estado final (08:50) · antes de la presentación
+
+| Canal | Modelo en producción | Motivo |
+|---|---|---|
+| Chat Telegram | **OpenCode Go · `deepseek-v4.1-flash`** (DeepSeek V4.1 Flash 1017, reasoning low) | Pedido del equipo; 1,2–5,4 s por turno, 15/15 en batería |
+| Voz (llamadas) | **NVIDIA NIM · `thinkingmachines/inkling-2-small`** | Modelo sin razonamiento: mejor latencia de turno y tool-calling fiable en Deepgram (super-vl y DeepSeek dieron SLOW_THINK de 15–45 s y riesgo de corte) |
+
+- Prompt de voz **compacto** (hechos + memoria corta, sin foto del catálogo) para bajar TTFT;
+  el stock se consulta con la herramienta.
+- Prompt de conversación: reserva directa cuando ya están todos los datos, sin pedir
+  confirmación extra, y sin repetir/parafrasear al vecino.
+- El **preflight `--reiniciar`** deja: catálogo limpio, **memoria y perfil en blanco** (respaldo
+  en `/var/lib/jarvis/backup/`) y Jarvis reiniciado.
+
+Auditoría definitiva ejecutada con esta configuración: **25/25 ambiente**, **15/15 IA sin
+guion**, **0 órdenes / 0 despachos / 0 bitácora**, memoria limpia. Paquete de integración
+`integracion-farmacia-20261204j.tgz`.
