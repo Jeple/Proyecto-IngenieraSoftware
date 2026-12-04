@@ -316,3 +316,48 @@ async function llamarAgente(nombre, args) {
   devuelve la API. El canal de voz y el bot comparten la misma planilla y las mismas reglas.
 - **Reintentos:** `reserva` no debe reintentarse a ciegas; US-05 tiene una ventana anti-duplicados
   de 2 minutos y, ante una duda, `estado` con el RUT o el código confirma si se creó.
+
+---
+
+## 7. Agente conversacional de Telegram (demo)
+
+Además de la voz, el agente «Jarvis» conversa por texto con el dueño en
+**`@SrJarBot`**, con las mismas herramientas de la Farmacia (`consultar_stock`,
+`crear_reserva`, `estado_pedido`) y una herramienta adicional para **iniciar una
+llamada** (`llamar_al_usuario`).
+
+### Arquitectura event-driven
+
+No hay un agente autónomo escaneando: el agente solo se despierta con **eventos
+determinísticos** y, si no pasa nada, no consume tokens.
+
+| Gatillo | Qué despierta |
+|---|---|
+| Mensaje de texto del dueño en Telegram | Un turno del `ChatAgent` (LLM + herramientas + memoria) |
+| `/callme [tema]` | `CallManager` → llamada SIP real |
+| Llamada entrante del dueño | SIP auto-answer → agente de voz (Deepgram) |
+
+### Comportamiento
+
+- Responde en español de Chile, tratando de usted, con tono humano y frases cortas.
+- Usa las **mismas** herramientas y datos que la voz (Google Sheets vía la API US-23).
+- **Proactividad acotada:** si detecta frustración o ≥2 fallos seguidos de herramientas,
+  ofrece una llamada; si el dueño responde «llámame», la inicia de verdad.
+- **Memoria corta** por chat (16 mensajes, en RAM; se pierde al reiniciar).
+- Nunca da indicaciones médicas; ante una urgencia deriva al SAMU 131.
+- `/callme`, el guard de dueño y los avisos del sistema quedan igual que antes.
+
+### Dónde está en el código
+
+| Archivo | Rol |
+|---|---|
+| `src/jarvis/chat/agent.py` | `ChatAgent.responder` (bucle de herramientas, memoria, oferta de llamada) |
+| `src/jarvis/telegram/bot.py` | Texto no-comando → ChatAgent; comandos y guard intactos |
+| `src/jarvis/__main__.py` | Cableado: ChatAgent tras CallManager, inyectado en el bot |
+| `tests/unit/test_chat_agent.py` | 32 pruebas del agente y del bot |
+
+### Limitaciones conocidas
+
+- La memoria es solo en RAM (no sobrevive reinicios).
+- `llamar_al_usuario` y `crear_reserva` ejecutan acciones **reales** (llamada y reserva).
+- Cada mensaje no-comando hace de 1 a 4 llamadas al LLM (mismo modelo que la voz).
