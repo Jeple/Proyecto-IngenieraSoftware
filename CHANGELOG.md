@@ -9,6 +9,7 @@ Cambios relevantes por sprint. Formato basado en [Keep a Changelog](https://keep
 - Es una extensión de demostración **fuera del alcance firmado de la v0.1**: no reemplaza el canal de Telegram ni entra en el soporte comprometido. El contrato y la evidencia están en [`docs/integracion-jarvis.md`](docs/integracion-jarvis.md).
 - Agente conversacional de texto en Telegram (`src/jarvis/chat/agent.py`): responde con las mismas herramientas de la Farmacia y puede iniciar una llamada (`llamar_al_usuario`) cuando se le pide o cuando detecta conflictos. Gatillos determinísticos (mensaje, `/callme`, llamada entrante), memoria corta por chat y 32 pruebas nuevas (453 en total en el agente).
 - Guía de operación de la demo de voz en [`docs/entrega-final/demo-voz-jarvis.md`](docs/entrega-final/demo-voz-jarvis.md): arquitectura, preparación, guion de 90 s, plan B, privacidad y rotación de credenciales.
+- API de herramientas US-23: acción `catalogo` (foto completa de catálogo + stock en una sola llamada, 16 productos en ~1,7 s) para precargar el inventario en el contexto del agente de voz y del chat; incluye pruebas de contrato en `scripts/test-workflows-n8n.mjs` (429 pruebas en total).
 
 ## [0.1.0] · Sprint 3 · primera versión del producto (cierre del semestre, diciembre de 2026)
 

@@ -20,7 +20,7 @@ const workflows = buildMapFromDisk();
 check('1. el mapa incluye los 11 flujos del repositorio (router, despacho y API del agente incluidos)', workflows.length === 11, workflows.map((w) => w.file).join(', '));
 check('2. no incluye el smoke test de infraestructura', !workflows.some((w) => w.file === 'smoke-test.json'));
 check('3. cada flujo tiene título y resumen', workflows.every((w) => w.titulo && w.resumen));
-check('4. total de pasos dibujados', workflows.reduce((a, w) => a + w.nodes.length, 0) === 128, workflows.reduce((a, w) => a + w.nodes.length, 0));
+check('4. total de pasos dibujados', workflows.reduce((a, w) => a + w.nodes.length, 0) === 133, workflows.reduce((a, w) => a + w.nodes.length, 0));
 check(
   '5. toda conexión apunta a un nodo existente',
   workflows.every((w) => w.edges.every((e) => e.targetsExist)),

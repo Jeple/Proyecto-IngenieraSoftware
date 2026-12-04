@@ -23,7 +23,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "/**\n * US-23 — validar_acceso (API para un agente externo).\n *\n * Valida el encabezado x-agente-secret contra $env.TELEGRAM_WEBHOOK_SECRET\n * (mismo secreto que firma el webhook de Telegram) y normaliza el cuerpo\n * { accion, texto, chat_id }. SIEMPRE devuelve UN ítem: nunca lanza, porque\n * el webhook responde con un nodo Respond to Webhook y una excepción aquí\n * dejaría la petición sin respuesta.\n *\n * autorizado: 'SI' | 'NO' (cadena, para comparar con el nodo IF).\n * accion: consulta | reserva | estado | salud | invalida.\n * motivo_error: texto para {ok:false,error} cuando la solicitud no es válida.\n * chat_id: el del cuerpo o, si no viene, TELEGRAM_ADMIN_CHAT_ID.\n */\nconst items = $input.all();\nconst primero = items[0] || {};\nconst json = primero && primero.json ? primero.json : (primero || {});\n\nfunction leerHeader(headers, nombre) {\n  if (!headers || typeof headers !== 'object') return undefined;\n  const buscado = String(nombre).toLowerCase();\n  const clave = Object.keys(headers).find(function (k) {\n    return String(k).toLowerCase() === buscado;\n  });\n  return clave === undefined ? undefined : headers[clave];\n}\n\nconst headers = json && json.headers && typeof json.headers === 'object' ? json.headers : {};\nconst secreto = $env.TELEGRAM_WEBHOOK_SECRET;\nconst recibido = leerHeader(headers, 'x-agente-secret');\nconst autorizado =\n  typeof secreto === 'string' && secreto !== '' &&\n  typeof recibido === 'string' && recibido === secreto;\n\n// n8n entrega el JSON ya parseado en body; se tolera que llegue como texto.\nlet cuerpo = json && json.body;\nif (typeof cuerpo === 'string') {\n  try { cuerpo = JSON.parse(cuerpo); } catch (err) { cuerpo = {}; }\n}\nif (!cuerpo || typeof cuerpo !== 'object' || Array.isArray(cuerpo)) cuerpo = {};\n\nconst ACCIONES = ['consulta', 'reserva', 'estado', 'salud'];\nconst accionCruda = typeof cuerpo.accion === 'string' ? cuerpo.accion.trim().toLowerCase() : '';\nconst texto = typeof cuerpo.texto === 'string' ? cuerpo.texto.trim() : '';\nconst chatPedido =\n  cuerpo.chat_id === undefined || cuerpo.chat_id === null ? '' : String(cuerpo.chat_id).trim();\nconst chatAdmin =\n  $env.TELEGRAM_ADMIN_CHAT_ID === undefined || $env.TELEGRAM_ADMIN_CHAT_ID === null\n    ? ''\n    : String($env.TELEGRAM_ADMIN_CHAT_ID).trim();\nconst chat_id = chatPedido !== '' ? chatPedido : chatAdmin;\n\nlet accion = 'invalida';\nlet motivo_error = '';\nif (ACCIONES.indexOf(accionCruda) === -1) {\n  motivo_error = accionCruda\n    ? 'accion no válida: \"' + accionCruda + '\" (use consulta, reserva, estado o salud)'\n    : 'falta el campo \"accion\" (consulta, reserva, estado o salud)';\n} else if (accionCruda !== 'salud') {\n  if (texto === '') {\n    motivo_error = 'falta el campo \"texto\" para la acción ' + accionCruda;\n  } else if (chat_id === '') {\n    motivo_error = 'falta \"chat_id\" y TELEGRAM_ADMIN_CHAT_ID no está configurado';\n  } else if (accionCruda === 'estado' && !/FAR-\\d{4}/i.test(texto) && !/\\b(\\d{1,2}\\.?\\d{3}\\.?\\d{3}-[\\dkK])\\b/.test(texto)) {\n    motivo_error = 'para \"estado\" indique un RUT (por ejemplo 11.111.111-1) o un código (por ejemplo #FAR-0001)';\n  } else {\n    accion = accionCruda;\n  }\n} else {\n  accion = accionCruda;\n}\n\nreturn [{\n  json: {\n    autorizado: autorizado ? 'SI' : 'NO',\n    accion: accion,\n    motivo_error: motivo_error,\n    texto: texto,\n    chat_id: chat_id\n  }\n}];\n"
+        "jsCode": "/**\n * US-23 — validar_acceso (API para un agente externo).\n *\n * Valida el encabezado x-agente-secret contra $env.TELEGRAM_WEBHOOK_SECRET\n * (mismo secreto que firma el webhook de Telegram) y normaliza el cuerpo\n * { accion, texto, chat_id }. SIEMPRE devuelve UN ítem: nunca lanza, porque\n * el webhook responde con un nodo Respond to Webhook y una excepción aquí\n * dejaría la petición sin respuesta.\n *\n * autorizado: 'SI' | 'NO' (cadena, para comparar con el nodo IF).\n * accion: consulta | reserva | estado | salud | catalogo | invalida.\n * motivo_error: texto para {ok:false,error} cuando la solicitud no es válida.\n * chat_id: el del cuerpo o, si no viene, TELEGRAM_ADMIN_CHAT_ID.\n */\nconst items = $input.all();\nconst primero = items[0] || {};\nconst json = primero && primero.json ? primero.json : (primero || {});\n\nfunction leerHeader(headers, nombre) {\n  if (!headers || typeof headers !== 'object') return undefined;\n  const buscado = String(nombre).toLowerCase();\n  const clave = Object.keys(headers).find(function (k) {\n    return String(k).toLowerCase() === buscado;\n  });\n  return clave === undefined ? undefined : headers[clave];\n}\n\nconst headers = json && json.headers && typeof json.headers === 'object' ? json.headers : {};\nconst secreto = $env.TELEGRAM_WEBHOOK_SECRET;\nconst recibido = leerHeader(headers, 'x-agente-secret');\nconst autorizado =\n  typeof secreto === 'string' && secreto !== '' &&\n  typeof recibido === 'string' && recibido === secreto;\n\n// n8n entrega el JSON ya parseado en body; se tolera que llegue como texto.\nlet cuerpo = json && json.body;\nif (typeof cuerpo === 'string') {\n  try { cuerpo = JSON.parse(cuerpo); } catch (err) { cuerpo = {}; }\n}\nif (!cuerpo || typeof cuerpo !== 'object' || Array.isArray(cuerpo)) cuerpo = {};\n\nconst ACCIONES = ['consulta', 'reserva', 'estado', 'salud', 'catalogo'];\nconst accionCruda = typeof cuerpo.accion === 'string' ? cuerpo.accion.trim().toLowerCase() : '';\nconst texto = typeof cuerpo.texto === 'string' ? cuerpo.texto.trim() : '';\nconst chatPedido =\n  cuerpo.chat_id === undefined || cuerpo.chat_id === null ? '' : String(cuerpo.chat_id).trim();\nconst chatAdmin =\n  $env.TELEGRAM_ADMIN_CHAT_ID === undefined || $env.TELEGRAM_ADMIN_CHAT_ID === null\n    ? ''\n    : String($env.TELEGRAM_ADMIN_CHAT_ID).trim();\nconst chat_id = chatPedido !== '' ? chatPedido : chatAdmin;\n\nlet accion = 'invalida';\nlet motivo_error = '';\nif (ACCIONES.indexOf(accionCruda) === -1) {\n  motivo_error = accionCruda\n    ? 'accion no válida: \"' + accionCruda + '\" (use consulta, reserva, estado, salud o catalogo)'\n    : 'falta el campo \"accion\" (consulta, reserva, estado, salud o catalogo)';\n} else if (accionCruda !== 'salud' && accionCruda !== 'catalogo') {\n  if (texto === '') {\n    motivo_error = 'falta el campo \"texto\" para la acción ' + accionCruda;\n  } else if (chat_id === '') {\n    motivo_error = 'falta \"chat_id\" y TELEGRAM_ADMIN_CHAT_ID no está configurado';\n  } else if (accionCruda === 'estado' && !/FAR-\\d{4}/i.test(texto) && !/\\b(\\d{1,2}\\.?\\d{3}\\.?\\d{3}-[\\dkK])\\b/.test(texto)) {\n    motivo_error = 'para \"estado\" indique un RUT (por ejemplo 11.111.111-1) o un código (por ejemplo #FAR-0001)';\n  } else {\n    accion = accionCruda;\n  }\n} else {\n  accion = accionCruda;\n}\n\nreturn [{\n  json: {\n    autorizado: autorizado ? 'SI' : 'NO',\n    accion: accion,\n    motivo_error: motivo_error,\n    texto: texto,\n    chat_id: chat_id\n  }\n}];\n"
       },
       "id": "us23-node-02",
       "name": "validar_acceso",
@@ -185,6 +185,30 @@
               },
               "renameOutput": true,
               "outputKey": "salud"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "us23-regla-catalogo",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "catalogo",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "catalogo"
             }
           ]
         },
@@ -470,6 +494,144 @@
         620
       ],
       "notes": "Errores de los subflujos (Telegram, Google Sheets, ...): HTTP 200 con ok:false, como pide el contrato del agente."
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "options": {
+          "headerRow": true
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "catalogo"
+        },
+        "range": {
+          "__rl": true,
+          "mode": "range",
+          "value": "A:I"
+        }
+      },
+      "id": "us23-node-21",
+      "name": "read_catalogo",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        960,
+        900
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "googleApi": {
+          "id": "farmaciaGoogleSA",
+          "name": "Google (cuenta de servicio)"
+        }
+      },
+      "notes": "Acción catalogo: lee la hoja catalogo (copia del nodo read_catalogo de US-04, con su credencial)."
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "options": {
+          "headerRow": true
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "inventario"
+        },
+        "range": {
+          "__rl": true,
+          "mode": "range",
+          "value": "A:E"
+        }
+      },
+      "id": "us23-node-22",
+      "name": "read_inventario",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1180,
+        900
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "googleApi": {
+          "id": "farmaciaGoogleSA",
+          "name": "Google (cuenta de servicio)"
+        }
+      },
+      "notes": "Acción catalogo: lee la hoja inventario (stock_real y stock_reservado) una sola vez."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "/**\n * US-23 — build_catalogo.\n *\n * Arma la foto completa del catálogo + stock que pide un agente externo en una\n * sola llamada: { ok, accion:'catalogo', productos:[{ id, nombre, principio,\n * dosis, precio, stock, reservado }], generado }.\n *\n * catalogo llega de read_catalogo (todos sus ítems) e inventario es la salida\n * de read_inventario (ítem actual). stock = stock_real - stock_reservado: el\n * disponible real; el stock_neto de la planilla es una fórmula y no se usa\n * (misma regla que US-04). Solo se publican los productos activos. Un producto\n * sin fila de inventario queda con stock 0. Nunca lanza: si algo no cuadra,\n * responde ok:false en vez de dejar el webhook sin cuerpo.\n */\nfunction rowJson(item) {\n  return item && item.json ? item.json : item;\n}\n\nfunction texto(valor) {\n  return valor === null || valor === undefined ? '' : String(valor).trim();\n}\n\nfunction entero(valor) {\n  const n = Number(valor);\n  return Number.isFinite(n) ? Math.trunc(n) : 0;\n}\n\nfunction esActivo(fila) {\n  return texto(fila.activo).toLowerCase() === 'si';\n}\n\ntry {\n  const catalogo = $('read_catalogo').all().map(rowJson).filter(esActivo);\n  const inventario = $input.all().map(rowJson);\n  const inventarioPorId = new Map();\n  for (let i = 0; i < inventario.length; i++) {\n    const id = texto(inventario[i].medicamento_id);\n    if (id !== '') inventarioPorId.set(id, inventario[i]);\n  }\n\n  const productos = catalogo.map(function (fila) {\n    const id = texto(fila.medicamento_id);\n    const inv = inventarioPorId.get(id) || {};\n    const reservado = entero(inv.stock_reservado);\n    return {\n      id: id,\n      nombre: texto(fila.nombre_comercial),\n      principio: texto(fila.principio_activo),\n      dosis: texto(fila.dosis),\n      precio: entero(fila.precio_unitario_clp),\n      stock: entero(inv.stock_real) - reservado,\n      reservado: reservado\n    };\n  });\n  productos.sort(function (a, b) {\n    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;\n  });\n\n  return [{\n    json: {\n      ok: true,\n      accion: 'catalogo',\n      productos: productos,\n      generado: new Date().toISOString()\n    }\n  }];\n} catch (err) {\n  return [{\n    json: {\n      ok: false,\n      accion: 'catalogo',\n      error: 'error al armar el catálogo: ' + (err && err.message ? err.message : String(err))\n    }\n  }];\n}\n"
+      },
+      "id": "us23-node-23",
+      "name": "build_catalogo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        900
+      ],
+      "alwaysOutputData": true,
+      "notes": "Combina catálogo e inventario en { ok, accion, productos, generado }; no envía nada por Telegram."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "/**\n * US-23 — armar_error_catalogo.\n *\n * Convierte el ítem de error de una lectura de Google Sheets (salida de error\n * de read_catalogo / read_inventario) en el JSON de contrato\n * { ok:false, error:\"...\" } para que el agente externo siempre pueda leer un\n * cuerpo. Nunca lanza.\n */\nfunction mensajeDeError(item) {\n  const json = item && item.json ? item.json : (item || {});\n  const e = json.error !== undefined ? json.error : json.message;\n  if (typeof e === 'string') return e;\n  if (e && typeof e.message === 'string') return e.message;\n  if (e && typeof e.description === 'string') return e.description;\n  try {\n    const plano = JSON.stringify(e);\n    if (plano && plano !== '{}') return plano.slice(0, 300);\n  } catch (err) { /* sin detalle */ }\n  return 'error desconocido al leer la planilla';\n}\n\ntry {\n  const items = $input.all();\n  return [{\n    json: {\n      ok: false,\n      accion: 'catalogo',\n      error: 'no se pudo leer la planilla: ' + mensajeDeError(items[0])\n    }\n  }];\n} catch (err) {\n  return [{ json: { ok: false, accion: 'catalogo', error: 'no se pudo leer la planilla' } }];\n}\n"
+      },
+      "id": "us23-node-24",
+      "name": "armar_error_catalogo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        1040
+      ],
+      "alwaysOutputData": true,
+      "notes": "Respuesta ok:false si una lectura de Sheets de la acción catalogo falla."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "us23-node-25",
+      "name": "responder_catalogo",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1620,
+        900
+      ],
+      "notes": "Devuelve la foto del catálogo (o el error) al agente externo; no pasa por Telegram."
     }
   ],
   "connections": {
@@ -539,6 +701,13 @@
         [
           {
             "node": "responder_salud",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "read_catalogo",
             "type": "main",
             "index": 0
           }
@@ -671,6 +840,64 @@
           }
         ]
       ]
+    },
+    "read_catalogo": {
+      "main": [
+        [
+          {
+            "node": "read_inventario",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "armar_error_catalogo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "read_inventario": {
+      "main": [
+        [
+          {
+            "node": "build_catalogo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "armar_error_catalogo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "build_catalogo": {
+      "main": [
+        [
+          {
+            "node": "responder_catalogo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "armar_error_catalogo": {
+      "main": [
+        [
+          {
+            "node": "responder_catalogo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -680,6 +907,6 @@
   },
   "pinData": {},
   "meta": {},
-  "versionId": "8ceba953-bde2-4f65-9e0f-6346de57872f",
+  "versionId": "f8af4a7c-8d3d-413a-903b-e7a858ff36a0",
   "tags": []
 }

@@ -1,13 +1,19 @@
 # Integración con el agente de voz «Jarvis» (API de herramientas de la farmacia)
 
-**Versión:** v0.1 · **Fecha:** 3 de diciembre de 2026 · **Flujo n8n:** `US-23-api-agente.json` (id `farmaciaUS23agen`, activo)
-**Evidencia de las pruebas reales:** [`docs/evidencia/integracion/agente-api-2026-12-03.md`](../evidencia/integracion/agente-api-2026-12-03.md)
+**Versión:** v0.1 · **Fecha:** 4 de diciembre de 2026 · **Flujo n8n:** `US-23-api-agente.json` (id `farmaciaUS23agen`, activo)
+**Evidencia de las pruebas reales:** [`docs/evidencia/integracion/agente-api-2026-12-03.md`](../evidencia/integracion/agente-api-2026-12-03.md) · [`docs/evidencia/integracion/catalogo-snapshot-2026-12-04.md`](../evidencia/integracion/catalogo-snapshot-2026-12-04.md)
 
 Esta API permite que un agente de voz externo (Jarvis, en otra VM) consulte stock y precio,
 cree una reserva y consulte el estado de un pedido **por HTTP**, sin pasar por Telegram.
 Por dentro reutiliza los flujos ya probados del bot (US-04 consulta, US-05 reserva, US-06
 estado): la API solo adapta la entrada, invoca el subflujo y devuelve en JSON el texto que
 el flujo habría enviado al vecino.
+
+Además, la acción **`catalogo`** entrega en **una sola llamada** la foto completa del
+catálogo con el stock disponible (los 16 medicamentos sintéticos y su precio), leyendo las
+mismas hojas de Google Sheets que la consulta y **sin enviar mensajes por Telegram**. Sirve
+para que el agente arme su contexto una vez y luego resuelva las consultas sin preguntar
+producto por producto.
 
 ---
 
@@ -42,14 +48,14 @@ x-agente-secret: <TELEGRAM_WEBHOOK_SECRET>
 ### Request
 
 ```json
-{ "accion": "consulta" | "reserva" | "estado" | "salud", "texto": "...", "chat_id": "<opcional>" }
+{ "accion": "consulta" | "reserva" | "estado" | "salud" | "catalogo", "texto": "...", "chat_id": "<opcional>" }
 ```
 
 | Campo | Obligatorio | Uso |
 |---|---|---|
-| `accion` | Sí | `consulta` (stock/precio), `reserva`, `estado`, `salud` (monitoreo). |
-| `texto` | Sí salvo en `salud` | Texto en lenguaje natural del vecino. Ver formato por acción. |
-| `chat_id` | No | Chat de Telegram al que el subflujo envía su confirmación (y de donde se extrae el `reply`). Si se omite se usa `TELEGRAM_ADMIN_CHAT_ID`. Desde Jarvis conviene omitirlo. |
+| `accion` | Sí | `consulta` (stock/precio), `reserva`, `estado`, `salud` (monitoreo), `catalogo` (foto completa del catálogo con stock). |
+| `texto` | Sí salvo en `salud` y `catalogo` | Texto en lenguaje natural del vecino. Ver formato por acción. |
+| `chat_id` | No | Chat de Telegram al que el subflujo envía su confirmación (y de donde se extrae el `reply`). Si se omite se usa `TELEGRAM_ADMIN_CHAT_ID`. Desde Jarvis conviene omitirlo. La acción `catalogo` no lo usa. |
 
 ### Response
 
@@ -63,7 +69,24 @@ x-agente-secret: <TELEGRAM_WEBHOOK_SECRET>
 | `consulta` | `{"ok":true,"accion":"consulta","reply":"<texto de stock y precio>"}` |
 | `estado` | `{"ok":true,"accion":"estado","reply":"<texto del estado del pedido>"}` |
 | `reserva` | `{"ok":true,"accion":"reserva","reply":"<texto de confirmación>","codigo":"#FAR-XXXX"}` (`codigo` es `null` si el flujo rechazó la reserva) |
+| `catalogo` | `{"ok":true,"accion":"catalogo","productos":[...],"generado":"<ISO>"}` (ver §3.5) |
 | Error | `{"ok":false,"error":"<motivo>"}` |
+
+Cada elemento de `productos` de la acción `catalogo` tiene estos campos:
+
+| Campo | Tipo | Uso |
+|---|---|---|
+| `id` | text | Clave del catálogo, formato `MED-0001`. |
+| `nombre` | text | Nombre comercial (`nombre_comercial` de la hoja `catalogo`). |
+| `principio` | text | Principio activo (`principio_activo`). |
+| `dosis` | text | Dosis del producto, p. ej. `75 mg`. |
+| `precio` | integer | Precio unitario en pesos chilenos (`precio_unitario_clp`). |
+| `stock` | integer | Disponible real = `stock_real - stock_reservado` de la hoja `inventario`. |
+| `reservado` | integer | Unidades comprometidas por reservas vigentes (`stock_reservado`). |
+
+La lista incluye solo productos activos (`activo = SI`), un producto sin fila de
+inventario queda con `stock: 0` y `reservado: 0`, y el campo `generado` es la marca ISO
+8601 del momento en que n8n armó la respuesta.
 
 ### Formatos de `texto`
 
@@ -71,6 +94,7 @@ x-agente-secret: <TELEGRAM_WEBHOOK_SECRET>
   (la API quita saludos y muletillas antes del buscador difuso, igual que el router de Telegram).
 - `estado`: un RUT (`11.111.111-1`) o un código (`#FAR-0001`). Sin uno de los dos la API
   responde `ok:false` con un mensaje explicativo (no se puede adivinar el pedido).
+- `catalogo`: no lleva `texto` ni `chat_id`; solo `{"accion":"catalogo"}`.
 - `reserva`: una sola frase con este formato exacto (el subflujo la interpreta igual que el
   mensaje de Telegram):
 
@@ -85,7 +109,7 @@ x-agente-secret: <TELEGRAM_WEBHOOK_SECRET>
 
 ---
 
-## 3. Ejemplos `curl` (salidas verificadas el 3-dic-2026)
+## 3. Ejemplos `curl` (salidas verificadas el 3 y 4 de diciembre de 2026)
 
 En los ejemplos se usa la variable de entorno `$AGENTE_SECRETO` para no escribir el secreto
 en el historial; el valor es el `TELEGRAM_WEBHOOK_SECRET` del prototipo.
@@ -145,7 +169,28 @@ curl -s -X POST http://localhost:5678/webhook/agente \
 > Llamarla una sola vez por reserva. Si la conexión se corta, consultar antes de reintentar:
 > `estado` con el RUT o el código devuelto.
 
-### 3.5 Errores de entrada (HTTP 200, `ok:false`)
+### 3.5 Catálogo completo con stock (una sola llamada)
+
+```bash
+curl -s -X POST http://localhost:5678/webhook/agente \
+  -H 'content-type: application/json' -H "x-agente-secret: $AGENTE_SECRETO" \
+  -d '{"accion":"catalogo"}'
+```
+
+Respuesta (16 productos; se muestran los dos primeros, el resto sigue el mismo formato):
+
+```json
+{"ok":true,"accion":"catalogo","productos":[{"id":"MED-0001","nombre":"Pregalex","principio":"Pregabalina","dosis":"75 mg","precio":8990,"stock":0,"reservado":0},{"id":"MED-0002","nombre":"Neurogab","principio":"Pregabalina","dosis":"75 mg","precio":7490,"stock":65,"reservado":0}],"generado":"2026-12-04T04:21:50.438Z"}
+```
+
+> La respuesta completa (16 productos verbatim) está en
+> [`docs/evidencia/integracion/catalogo-snapshot-2026-12-04.md`](../evidencia/integracion/catalogo-snapshot-2026-12-04.md).
+> `stock` es el disponible real (`stock_real - stock_reservado`); `reservado` es
+> `stock_reservado`. La acción solo lee Google Sheets: **no escribe** en la planilla ni
+> envía mensajes por Telegram, así que puede llamarse libremente (por ejemplo, al iniciar
+> el agente) y se puede cachear unos segundos del lado del cliente.
+
+### 3.6 Errores de entrada (HTTP 200, `ok:false`)
 
 ```bash
 curl -s -X POST http://localhost:5678/webhook/agente \
@@ -237,6 +282,18 @@ JSON listo para pegar en el arreglo `tools` del agente:
   {
     "type": "function",
     "function": {
+      "name": "consultar_catalogo",
+      "description": "Devuelve en UNA sola llamada la foto completa del catálogo de la farmacia: todos los medicamentos activos con su precio y el stock disponible real. Úsela para cargar contexto al iniciar la conversación o para preguntas generales ('¿qué tienen?', '¿qué hay para el dolor?'); para una consulta puntual de un remedio use consultar_stock.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "salud",
       "description": "Verifica que la API de la farmacia esté disponible y respondiendo. Úsela para monitoreo o antes de una demo; no es una consulta de negocio.",
       "parameters": {
@@ -257,6 +314,7 @@ const SECRETO = process.env.AGENTE_SECRETO; // TELEGRAM_WEBHOOK_SECRET
 
 function bodyDeHerramienta(nombre, args) {
   if (nombre === 'consultar_stock') return { accion: 'consulta', texto: args.texto };
+  if (nombre === 'consultar_catalogo') return { accion: 'catalogo' };
   if (nombre === 'estado_pedido') return { accion: 'estado', texto: args.texto };
   if (nombre === 'salud') return { accion: 'salud' };
   if (nombre === 'crear_reserva') {
@@ -280,7 +338,7 @@ async function llamarAgente(nombre, args) {
   if (r.status === 401) throw new Error('credencial del agente inválida');
   const json = await r.json();
   if (!json.ok) throw new Error(json.error || 'la farmacia devolvió ok:false');
-  return json; // { ok, accion, reply, codigo? }
+  return json; // { ok, accion, reply, codigo?, productos? }
 }
 ```
 
@@ -289,24 +347,29 @@ async function llamarAgente(nombre, args) {
 ## 5. Flujo sugerido de llamada
 
 1. El agente escucha al vecino y detecta la intención.
-2. **Consulta:** llama `consultar_stock` con lo que dijo el vecino. Lee `reply` en voz alta
+2. **Catálogo (opcional):** si necesita el panorama completo (inicio de turno, pregunta
+   general o para filtrar en voz alta), llama `consultar_catalogo` **una vez** y usa
+   `productos` como contexto. No envía Telegram ni escribe en la planilla; para una
+   consulta puntual basta `consultar_stock`.
+3. **Consulta:** llama `consultar_stock` con lo que dijo el vecino. Lee `reply` en voz alta
    (incluye precio, stock y, si está agotado, alternativas). No inventa datos: todo lo que
    dice viene de la planilla oficial.
-3. **Reserva:** si el vecino quiere reservar, junta **en la conversación** los cinco datos
+4. **Reserva:** si el vecino quiere reservar, junta **en la conversación** los cinco datos
    (remedio + cantidad, RUT, dirección y sector; el sector debe ser uno de los tres de
    Peñalolén). Recién entonces llama `crear_reserva` **una sola vez**. Lee el `reply` y,
    si viene `codigo`, dicta el `#FAR-XXXX`.
-4. **Seguimiento:** para cualquier consulta posterior llama `estado_pedido` con el RUT o el
+5. **Seguimiento:** para cualquier consulta posterior llama `estado_pedido` con el RUT o el
    código. No hace falta recordar el RUT entre llamadas: la farmacia lo busca en la planilla.
-5. **Errores:** si `ok:false`, lee o adapta el `error`. Los errores de datos (falta RUT,
+6. **Errores:** si `ok:false`, lee o adapta el `error`. Los errores de datos (falta RUT,
    sector no cubierto) se corrigen en la conversación; los de infraestructura se reintentan
    una vez como máximo.
-6. **Salud / demo:** antes de la demo, `salud` para verificar que la API responde.
+7. **Salud / demo:** antes de la demo, `salud` para verificar que la API responde.
 
 ### Límites operativos a tener en cuenta
 
-- **Latencia:** entre ~0,1 s (`salud`) y ~2-12 s (`consulta`/`reserva`): cada acción lee
-  Google Sheets y envía la confirmación por Telegram. Configurar timeout ≥ 30 s.
+- **Latencia:** entre ~0,1 s (`salud`) y ~2-12 s (`consulta`/`reserva`). `catalogo` ronda
+  los 2-3 s (dos lecturas de Google Sheets, sin Telegram; objetivo < 4 s). Configurar
+  timeout ≥ 30 s.
 - **Serialización:** n8n procesa una ejecución a la vez (`N8N_CONCURRENCY_PRODUCTION_LIMIT=1`).
   Las llamadas deben ser secuenciales, no en paralelo.
 - **`chat_id`:** es el chat de Telegram donde los subflujos dejan la confirmación; si se
@@ -314,6 +377,7 @@ async function llamarAgente(nombre, args) {
   `ok:false`). Omitirlo: usa el chat administrativo de la farmacia.
 - **La confirmación también llega por Telegram** al chat configurado: es el mismo texto que
   devuelve la API. El canal de voz y el bot comparten la misma planilla y las mismas reglas.
+  La acción `catalogo` es la única que **no** envía nada por Telegram: solo lee la planilla.
 - **Reintentos:** `reserva` no debe reintentarse a ciegas; US-05 tiene una ventana anti-duplicados
   de 2 minutos y, ante una duda, `estado` con el RUT o el código confirma si se creó.
 
