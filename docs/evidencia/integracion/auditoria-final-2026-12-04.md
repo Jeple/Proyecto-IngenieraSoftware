@@ -107,3 +107,42 @@ Detalles técnicos añadidos al agente:
 Auditoría definitiva ejecutada con esta configuración: **25/25 ambiente**, **15/15 IA sin
 guion**, **0 órdenes / 0 despachos / 0 bitácora**, memoria limpia. Paquete de integración
 `integracion-farmacia-20261204j.tgz`.
+
+---
+
+## Auditoría profunda (09:20) · hallazgos y correcciones
+
+### Corregido en esta pasada
+1. **Perfil tomaba palabras de relleno como nombre** («llámame porfa» → nombre «Porfa»). Se
+   agregó lista de exclusión (`perfil.py`) y se reinició con memoria/perfil en blanco.
+2. **Prompt de voz mencionaba «el CATÁLOGO de abajo» aunque el contexto de voz no incluía la
+   foto** (para bajar latencia). Se corrigió a «cuando el CATÁLOGO esté en el contexto, úsalo;
+   si no, consulta con las herramientas».
+3. **Túnel Cloudflare sin uso** seguía corriendo (el bot determinístico está desactivado y n8n
+   se consume por localhost). Se detuvo el contenedor para reducir superficie de exposición.
+4. **Paquete de integración desactualizado** (previo al ACK de 407 y al cambio de proveedor).
+   Se regeneró limpio como `integracion-farmacia-20261204k.tgz`, moviendo los anteriores a
+   `/opt/jarvis/paquetes-historicos/`.
+5. **Documentación desactualizada** (decía NIM super-vl/inkling). Actualizada en este archivo y
+   en `docs/integracion-jarvis.md`.
+
+### Hallazgo principal de voz: límite de ~32 s (corregido en código, pendiente prueba real)
+- Captura SIP: el proxy **retransmite cada ~4 s un 407 del INVITE previo a la autenticación**
+  porque el UAC nunca lo ACKea; a los ~32 s el proxy cierra la llamada con BYE.
+- Se implementó el **ACK de respuestas finales no-2xx estales** (`_ack_stale_challenge`, RFC
+  3261 §13.2.2.4/17.1.1.3) en `voice/sip_transport.py`.
+- **Pendiente:** una llamada real de >60 s para confirmar que ya no hay corte.
+
+### Otros hallazgos (no bloqueantes)
+- **Puerto UDP 5060 expuesto a Internet**: se ven intentos de escaneo y llamadas entrantes
+  rechazadas («From does not match»). Endurecer NSG post-demo.
+- **Secretos heredados en el contenedor n8n**: `NVIDIA_API_KEY`, `NVIDIA_MODEL`,
+  `GEMINI_API_KEY`, `GEMINI_MODEL` ya no se usan; remover al recrear el contenedor post-demo.
+- **US-17** (router determinístico, activo pero sin webhook registrado) mantiene una rama
+  experimental que llama a NVIDIA NIM (hoy caído); no afecta porque el bot no recibe tráfico.
+- **Release v0.1.0 sin assets adjuntos** (solo tag); el paquete de integración queda en la VM.
+- Reinicios de `jarvis.service` terminan con SIGKILL por timeout de parada (cosmético; sin
+  avisos al usuario porque `OnFailure` está desactivado).
+- **Datos y ejecuciones**: planilla 0/0/0, 16 productos, **1.211 ejecuciones n8n, 0 errores**.
+- **Dependencias externas**: OpenCode Go (mensual 75 % usado por pruebas, cuota suficiente),
+  Deepgram con saldo, SIP gratuito con límite de llamada (a corregir con el ACK).

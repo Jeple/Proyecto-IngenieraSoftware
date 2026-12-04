@@ -468,8 +468,10 @@ sequenceDiagram
 | Contexto del turno | **Jarvis (VM)** | Prompt con catálogo (foto del inventario) y memoria reciente del chat |
 
 Notas de operación:
-- El chat de Telegram usa otro modelo NIM (`thinkingmachines/inkling-2-small`) por latencia,
-  pero las mismas herramientas y el mismo contexto de catálogo/memoria.
+- El chat de Telegram usa `deepseek-v4.1-flash` (OpenCode Go) y la voz `qwen3.8-flash` (OpenCode
+  Go, primera respuesta medida 1,8–2,3 s), con las mismas herramientas y contexto.
+- **SIP**: se ACKean los 401/407 estales del INVITE previo a la autenticación (RFC 3261); sin eso
+  el proxy retransmitía el 407 y cortaba la llamada a los ~32 s.
 - La memoria persistente de conversación vive en `/var/lib/jarvis/contexto.json` (últimos 12
   mensajes por persona, permisos 600) y se inyecta en el prompt de la llamada.
 - Los datos de negocio (stock, pedidos, bitácora) viven en Google Sheets; la conversación no se
@@ -504,7 +506,7 @@ Evidencia de la auditoría sin guion (15/15): [`docs/evidencia/integracion/audit
 
 | Canal | Proveedor | Modelo | Configuración |
 |---|---|---|---|
-| Voz | NVIDIA NIM | `nvidia/nemotron-3.5-super-vl-120b-a12b` | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` |
+| Voz | OpenCode Go | `qwen3.8-flash` (NIM quedó caído; respaldo en `/etc/jarvis/jarvis.env.bak-nim`) | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` |
 | Chat | OpenCode Go | `deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1017) | `CHAT_LLM_BASE_URL`, `CHAT_LLM_API_KEY`, `CHAT_LLM_MODEL` |
 | Esfuerzo | — | `reasoning_effort=low` en chat | `CHAT_REASONING_EFFORT` |
 
@@ -513,4 +515,4 @@ OpenCode exige la cabecera `x-opencode-session` (el cliente la añade por conver
 El chat de Draft/Telegram y la voz usan el **mismo contexto de hechos y herramientas**, pero
 el prompt de voz va compacto (sin la foto del catálogo) para minimizar la latencia.
 Fallback: `LLM_*` y `CHAT_LLM_*` son independientes; existe copia de la configuración anterior
-en `/etc/jarvis/jarvis.env.bak-nim`.
+en `/etc/jarvis/jarvis.env.bak-nim`. Detalle y hallazgos: `evidencia/integracion/auditoria-final-2026-12-04.md`.
