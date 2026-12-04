@@ -21,12 +21,16 @@ producto por producto.
 
 | Entorno | URL base | Alcanzable desde |
 |---|---|---|
-| Local (mismo equipo que corre Docker) | `http://localhost:5678` | Solo el propio host: el puerto está publicado en `127.0.0.1:5678` |
-| Público (para Jarvis en otra VM) | `https://discussing-devices-consecutive-offers.trycloudflare.com` | Internet, vía el túnel de Cloudflare del prototipo |
+| Local (mismo host que corre Docker) | `http://localhost:5678` | Solo el propio host: el puerto está publicado en `127.0.0.1:5678` |
+| Misma VM (despliegue de la demo) | `http://127.0.0.1:5678` | El agente de voz corre en la misma VM que n8n: usa la API local, sin túnel |
+| Público (otros agentes o Telegram) | `https://<tu-tunel-vigente>.trycloudflare.com` | Internet, vía el túnel de Cloudflare (la URL cambia si se reinicia el túnel) |
 
-> El túnel «rápido» de Cloudflare cambia de URL cada vez que se reinicia el contenedor
-> `farmacia-tunel-rapido`. Para obtener la URL vigente:
+> **URL del túnel:** el túnel «rápido» de Cloudflare cambia de URL cada vez que se reinicia
+> su contenedor. Para obtener la vigente:
 > `docker logs farmacia-tunel-rapido 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1`
+> En el despliegue de demostración hay además una **autocuración**: un *timer* de systemd
+> (`farmacia-webhook-repair.timer`) revisa cada 3 minutos que el webhook de Telegram apunte a
+> la URL vigente y lo re-registra si cambió (script `reparar-webhook.sh`).
 
 **Todas** las llamadas son `POST {URL_BASE}/webhook/agente` con:
 
@@ -309,7 +313,7 @@ JSON listo para pegar en el arreglo `tools` del agente:
 ### Cómo convertir cada llamada en el request HTTP
 
 ```js
-const URL_AGENTE = 'https://discussing-devices-consecutive-offers.trycloudflare.com';
+const URL_AGENTE = 'http://127.0.0.1:5678'; // misma VM; desde otra máquina, la URL del túnel vigente
 const SECRETO = process.env.AGENTE_SECRETO; // TELEGRAM_WEBHOOK_SECRET
 
 function bodyDeHerramienta(nombre, args) {
