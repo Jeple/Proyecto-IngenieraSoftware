@@ -8,6 +8,7 @@ Cambios relevantes por sprint. Formato basado en [Keep a Changelog](https://keep
 - Integración experimental de voz para la demo: agente «Jarvis» con NVIDIA NIM y Deepgram, conectado a la farmacia por la API HTTP de herramientas de US-23 (`workflows/US-23-api-agente.json`, webhook `/webhook/agente`).
 - Es una extensión de demostración **fuera del alcance firmado de la v0.1**: no reemplaza el canal de Telegram ni entra en el soporte comprometido. El contrato y la evidencia están en [`docs/integracion-jarvis.md`](docs/integracion-jarvis.md).
 - Agente conversacional de texto en Telegram (`src/jarvis/chat/agent.py`): responde con las mismas herramientas de la Farmacia y puede iniciar una llamada (`llamar_al_usuario`) cuando se le pide o cuando detecta conflictos. Gatillos determinísticos (mensaje, `/callme`, llamada entrante), memoria corta por chat y 32 pruebas nuevas (453 en total en el agente).
+- Guía de operación de la demo de voz en [`docs/entrega-final/demo-voz-jarvis.md`](docs/entrega-final/demo-voz-jarvis.md): arquitectura, preparación, guion de 90 s, plan B, privacidad y rotación de credenciales.
 
 ## [0.1.0] · Sprint 3 · primera versión del producto (cierre del semestre, diciembre de 2026)
 
