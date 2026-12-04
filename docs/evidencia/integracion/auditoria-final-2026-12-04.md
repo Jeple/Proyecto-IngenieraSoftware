@@ -169,3 +169,17 @@ Correcciones en `voice/sip_transport.py`:
    `Record-Route` de la respuesta (se usan las rutas `sip:` para UDP).
 
 Pendiente de validar con una llamada real >60 s tras el reinicio de las 12:30 UTC.
+
+## Fix final del ACK saliente + paciencia (12:44 UTC)
+
+- Se detectó en captura que el ACK del 200 OK, aun con `Route`, usaba como `Request-URI` el AOR
+  (`sip:jepple@sip.linphone.org`); RFC 3261 §13.2.2.4 exige el **Contact del par**
+  (`sip:jepple@sip.linphone.org;gr=urn:uuid:...`). Flexisip respondía `482 Loop Detected` y el
+  teléfono nunca veía el ACK → `BYE 408 no ACK received` a los ~32 s.
+- Corregido en `voice/sip_transport.py` (el wrapper del ACK fija `remote_target` con el Contact
+  del 200 OK además del `Route set`). Probado offline: `ACK uri=Contact` + `Route`.
+- Mejora segura aplicada: `idle_timeout_s` 45 → **75 s** (más paciencia si el vecino piensa).
+- Suite del agente: **453 passed, 1 skipped**.
+- **Plan de demo de voz:** la llamada **entrante** (el presentador marca desde Linphone a
+  `sip:jarvis-agent@sip.linphone.org`) está **validada >2 minutos** y no depende del fix del
+  saliente. La saliente (`/callme`) queda como opción si se valida.
