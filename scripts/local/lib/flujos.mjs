@@ -14,7 +14,8 @@ export const FLUJOS = [
   { archivo: 'US-10-cron-expiracion.json', id: 'farmaciaUS10cron', nombre: 'Expiración a 12 horas' },
   { archivo: 'US-20-aprobacion-recetas.json', id: 'farmaciaUS20apro', nombre: 'Aprobación farmacéutica' },
   { archivo: 'US-22-despacho-personal.json', id: 'farmaciaUS22desp', nombre: 'Despacho por el personal' },
-  { archivo: 'US-17-router-telegram.json', id: 'farmaciaUS17rout', nombre: 'Router de Telegram' }
+  { archivo: 'US-17-router-telegram.json', id: 'farmaciaUS17rout', nombre: 'Router de Telegram' },
+  { archivo: 'US-23-api-agente.json', id: 'farmaciaUS23agen', nombre: 'API para agente externo' }
 ];
 
 /** Imagen fijada de n8n (la misma de docker-compose.yml). */

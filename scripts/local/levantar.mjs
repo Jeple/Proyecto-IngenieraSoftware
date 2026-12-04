@@ -5,7 +5,7 @@
  *   1. Verifica Node >= 18 y Docker.
  *   2. Crea .env desde .env.example (si falta) y genera las claves automáticas.
  *   3. Levanta n8n (versión fijada) y espera a que termine sus migraciones.
- *   4. Importa la credencial de Google (desde secrets/) y los 9 flujos, y los publica.
+ *   4. Importa la credencial de Google (desde secrets/) y los flujos del catálogo, y los publica.
  *   5. Abre un túnel rápido de Cloudflare (sin cuenta) hacia n8n.
  *   6. Registra el único webhook del bot (setWebhook + secret_token).
  *   7. Corre un chequeo de salud.

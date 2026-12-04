@@ -23,11 +23,11 @@ export function sh(cmd, args, opts = {}) {
 /** Límite para cada comando de la CLI de n8n: si uno se cuelga, falla con un mensaje claro. */
 const LIMITE_CLI = { timeout: 240000 };
 
-/** Quita líneas de ruido de la CLI de n8n (licencia, trazas). */
+/** Quita líneas de ruido de la CLI de n8n (licencia, trazas, telemetría). */
 export function limpiarSalida(texto) {
   return String(texto || '')
     .split(/\r?\n/)
-    .filter((l) => l.trim() && !/license SDK|^\s+at |ExperimentalWarning|trace-warnings/.test(l))
+    .filter((l) => l.trim() && !/license SDK|^\s+at |ExperimentalWarning|trace-warnings|Error tracking disabled/.test(l))
     .join('\n');
 }
 
@@ -155,8 +155,15 @@ export function importarYPublicar(contenedor, repoDir, credenciales, avisar = ()
 
     for (const f of FLUJOS) {
       r = cli(['publish:workflow', `--id=${f.id}`]);
-      if (r.code === 0 && !/not found|error/i.test(limpiarSalida(r.out))) resumen.publicados.push(f.id);
-      else resumen.errores.push(`publicar ${f.id}: ` + limpiarSalida(r.out).split('\n').slice(-1)[0]);
+      // La CLI confirma con «Publishing workflow with ID: <id>». No se busca la
+      // palabra «error» en toda la salida: la CLI imprime avisos benignos (por
+      // ejemplo «Error tracking disabled…») que hacían fallar la detección.
+      const salidaPub = limpiarSalida(r.out);
+      if (r.code === 0 && /Publishing workflow with ID:/i.test(salidaPub) && !/not found|could not find/i.test(salidaPub)) {
+        resumen.publicados.push(f.id);
+      } else {
+        resumen.errores.push(`publicar ${f.id}: ` + salidaPub.split('\n').slice(-1)[0]);
+      }
       avisar(`publicado ${f.id}: ${resumen.publicados.includes(f.id) ? 'sí' : 'no'} (${seg()})`);
     }
   } finally {

@@ -134,7 +134,7 @@ jobs:
           fi
 
   # Integración con n8n REAL (misma imagen fijada) y Telegram simulado: importa y
-  # publica los 9 flujos, envía updates al webhook único y verifica respuestas,
+  # publica los flujos del catálogo, envía updates al webhook del bot y verifica respuestas,
   # derivación a subflujos y alertas US-21. No usa credenciales reales.
   integracion-n8n:
     # Runner fijado (control de configuración). Las dos primeras corridas de este job

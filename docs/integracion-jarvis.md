@@ -1,0 +1,318 @@
+# Integración con el agente de voz «Jarvis» (API de herramientas de la farmacia)
+
+**Versión:** v0.1 · **Fecha:** 3 de diciembre de 2026 · **Flujo n8n:** `US-23-api-agente.json` (id `farmaciaUS23agen`, activo)
+**Evidencia de las pruebas reales:** [`docs/evidencia/integracion/agente-api-2026-12-03.md`](../evidencia/integracion/agente-api-2026-12-03.md)
+
+Esta API permite que un agente de voz externo (Jarvis, en otra VM) consulte stock y precio,
+cree una reserva y consulte el estado de un pedido **por HTTP**, sin pasar por Telegram.
+Por dentro reutiliza los flujos ya probados del bot (US-04 consulta, US-05 reserva, US-06
+estado): la API solo adapta la entrada, invoca el subflujo y devuelve en JSON el texto que
+el flujo habría enviado al vecino.
+
+---
+
+## 1. URL base y autenticación
+
+| Entorno | URL base | Alcanzable desde |
+|---|---|---|
+| Local (mismo equipo que corre Docker) | `http://localhost:5678` | Solo el propio host: el puerto está publicado en `127.0.0.1:5678` |
+| Público (para Jarvis en otra VM) | `https://discussing-devices-consecutive-offers.trycloudflare.com` | Internet, vía el túnel de Cloudflare del prototipo |
+
+> El túnel «rápido» de Cloudflare cambia de URL cada vez que se reinicia el contenedor
+> `farmacia-tunel-rapido`. Para obtener la URL vigente:
+> `docker logs farmacia-tunel-rapido 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1`
+
+**Todas** las llamadas son `POST {URL_BASE}/webhook/agente` con:
+
+```http
+Content-Type: application/json
+x-agente-secret: <TELEGRAM_WEBHOOK_SECRET>
+```
+
+- El valor de `x-agente-secret` es el mismo `TELEGRAM_WEBHOOK_SECRET` que usa el bot de
+  Telegram; se entrega por canal seguro (no se versiona ni se escribe en la URL).
+- Si falta el encabezado o el valor no coincide, la API responde **HTTP 401** con
+  `{"ok":false,"error":"no autorizado"}` (también para `salud`: no hay endpoint sin auth).
+- No hay CORS: es una integración servidor-a-servidor.
+
+---
+
+## 2. Contrato
+
+### Request
+
+```json
+{ "accion": "consulta" | "reserva" | "estado" | "salud", "texto": "...", "chat_id": "<opcional>" }
+```
+
+| Campo | Obligatorio | Uso |
+|---|---|---|
+| `accion` | Sí | `consulta` (stock/precio), `reserva`, `estado`, `salud` (monitoreo). |
+| `texto` | Sí salvo en `salud` | Texto en lenguaje natural del vecino. Ver formato por acción. |
+| `chat_id` | No | Chat de Telegram al que el subflujo envía su confirmación (y de donde se extrae el `reply`). Si se omite se usa `TELEGRAM_ADMIN_CHAT_ID`. Desde Jarvis conviene omitirlo. |
+
+### Response
+
+- **HTTP 200** para toda acción válida y también para los errores de negocio o de
+  infraestructura (así el agente siempre puede leer un JSON).
+- **HTTP 401** solo por autenticación.
+
+| Acción | Respuesta OK |
+|---|---|
+| `salud` | `{"ok":true,"servicio":"agente-farmacia","version":"v0.1"}` |
+| `consulta` | `{"ok":true,"accion":"consulta","reply":"<texto de stock y precio>"}` |
+| `estado` | `{"ok":true,"accion":"estado","reply":"<texto del estado del pedido>"}` |
+| `reserva` | `{"ok":true,"accion":"reserva","reply":"<texto de confirmación>","codigo":"#FAR-XXXX"}` (`codigo` es `null` si el flujo rechazó la reserva) |
+| Error | `{"ok":false,"error":"<motivo>"}` |
+
+### Formatos de `texto`
+
+- `consulta`: nombre del remedio o pregunta libre, p. ej. `pregabalina 75`, `hola, ¿hay pregavalina 75?`
+  (la API quita saludos y muletillas antes del buscador difuso, igual que el router de Telegram).
+- `estado`: un RUT (`11.111.111-1`) o un código (`#FAR-0001`). Sin uno de los dos la API
+  responde `ok:false` con un mensaje explicativo (no se puede adivinar el pedido).
+- `reserva`: una sola frase con este formato exacto (el subflujo la interpreta igual que el
+  mensaje de Telegram):
+
+  ```text
+  reservar <remedio> x<cantidad> rut <RUT>, <dirección>, <sector>
+  ```
+
+  `sector` debe ser uno de: **Peñalolén Alto**, **Peñalolén Nuevo**, **San Luis**.
+  Ejemplo: `reservar neurogab 75 x1 rut 11.111.111-1, Pasaje Ficticio 123, Peñalolén Alto`.
+  Si falta RUT, dirección, sector o la comuna no está cubierta, el `reply` explica qué
+  falta y `codigo` queda en `null` (la reserva no se escribe).
+
+---
+
+## 3. Ejemplos `curl` (salidas verificadas el 3-dic-2026)
+
+En los ejemplos se usa la variable de entorno `$AGENTE_SECRETO` para no escribir el secreto
+en el historial; el valor es el `TELEGRAM_WEBHOOK_SECRET` del prototipo.
+
+### 3.1 Salud (sin secreto → 401; con secreto → ok)
+
+```bash
+curl -s -X POST http://localhost:5678/webhook/agente \
+  -H 'content-type: application/json' -d '{"accion":"salud"}'
+# HTTP 401
+# {"ok":false,"error":"no autorizado"}
+
+curl -s -X POST http://localhost:5678/webhook/agente \
+  -H 'content-type: application/json' -H "x-agente-secret: $AGENTE_SECRETO" \
+  -d '{"accion":"salud"}'
+# HTTP 200
+# {"ok":true,"servicio":"agente-farmacia","version":"v0.1"}
+```
+
+### 3.2 Consulta de stock
+
+```bash
+curl -s -X POST http://localhost:5678/webhook/agente \
+  -H 'content-type: application/json' -H "x-agente-secret: $AGENTE_SECRETO" \
+  -d '{"accion":"consulta","texto":"hola, ¿hay pregavalina 75?"}'
+```
+
+```json
+{"ok":true,"accion":"consulta","reply":"Pregalex 75 mg — $8.990 c/u. Stock disponible: 0 unidades. Producto agotado temporalmente. Bioequivalentes disponibles con stock:\n- Neurogab 75 mg — $7.490 c/u."}
+```
+
+### 3.3 Estado de un pedido
+
+```bash
+curl -s -X POST http://localhost:5678/webhook/agente \
+  -H 'content-type: application/json' -H "x-agente-secret: $AGENTE_SECRETO" \
+  -d '{"accion":"estado","texto":"estado 11.111.111-1"}'
+```
+
+```json
+{"ok":true,"accion":"estado","reply":"Tu pedido #FAR-0003 está en revisión. Consulta en la farmacia. Sector: Peñalolén Alto."}
+```
+
+### 3.4 Reserva
+
+```bash
+curl -s -X POST http://localhost:5678/webhook/agente \
+  -H 'content-type: application/json' -H "x-agente-secret: $AGENTE_SECRETO" \
+  -d '{"accion":"reserva","texto":"reservar neurogab 75 x1 rut 11.111.111-1, Pasaje Ficticio 123, Peñalolén Alto"}'
+```
+
+```json
+{"ok":true,"accion":"reserva","reply":"Reserva confirmada. Tu código es #FAR-0004 — Neurogab 75 mg x1, $7.490 en total. Su pedido quedó reservado por 12 horas. Envíe la foto de su receta médica a este chat indicando este código.","codigo":"#FAR-0004"}
+```
+
+> `reserva` **escribe** en la planilla (alta de pedido, descuento de stock y bitácora).
+> Llamarla una sola vez por reserva. Si la conexión se corta, consultar antes de reintentar:
+> `estado` con el RUT o el código devuelto.
+
+### 3.5 Errores de entrada (HTTP 200, `ok:false`)
+
+```bash
+curl -s -X POST http://localhost:5678/webhook/agente \
+  -H 'content-type: application/json' -H "x-agente-secret: $AGENTE_SECRETO" \
+  -d '{"accion":"estado","texto":"estado de mi pedido"}'
+# {"ok":false,"error":"para \"estado\" indique un RUT (por ejemplo 11.111.111-1) o un código (por ejemplo #FAR-0001)"}
+```
+
+---
+
+## 4. Definiciones de herramientas (formato OpenAI function-calling)
+
+JSON listo para pegar en el arreglo `tools` del agente:
+
+```json
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "consultar_stock",
+      "description": "Consulta stock y precio de un medicamento en la Farmacia Comunitaria de Peñalolén. Úsela cuando el vecino pregunte si hay un remedio, cuánto cuesta o pida disponibilidad. Devuelve el precio en pesos, las unidades disponibles y, si está agotado, bioequivalentes disponibles con stock.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "texto": {
+            "type": "string",
+            "description": "Lo que busca el vecino en lenguaje natural, con el nombre del remedio y la dosis si la menciona. Ejemplos: 'pregabalina 75', 'hola, ¿hay neurogab 75?', 'losartán 50'."
+          }
+        },
+        "required": ["texto"],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "crear_reserva",
+      "description": "Crea una reserva de un medicamento a nombre de un vecino. Requiere remedio, cantidad, RUT, dirección y sector de Peñalolén. Confirma con un código #FAR-XXXX y reserva el stock por 12 horas. Llámela UNA sola vez por reserva, cuando ya tenga todos los datos: si faltan datos, pídalos antes de invocar la herramienta.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "remedio": {
+            "type": "string",
+            "description": "Nombre del remedio con la dosis si aplica, por ejemplo 'neurogab 75' o 'somnia 10'."
+          },
+          "cantidad": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Unidades a reservar."
+          },
+          "rut": {
+            "type": "string",
+            "description": "RUT del vecino con guion y dígito verificador, por ejemplo '11.111.111-1'."
+          },
+          "direccion": {
+            "type": "string",
+            "description": "Calle y número de entrega, por ejemplo 'Pasaje Ficticio 123'."
+          },
+          "sector": {
+            "type": "string",
+            "enum": ["Peñalolén Alto", "Peñalolén Nuevo", "San Luis"],
+            "description": "Sector de entrega en Peñalolén. Si el vecino indica otro, la reserva no se puede completar."
+          }
+        },
+        "required": ["remedio", "cantidad", "rut", "direccion", "sector"],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "estado_pedido",
+      "description": "Consulta el estado de un pedido de la farmacia por su RUT o por el código #FAR-XXXX de la reserva. Úsela para seguimiento: cuándo llega, si está en preparación, en ruta o entregado.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "texto": {
+            "type": "string",
+            "description": "RUT (por ejemplo '11.111.111-1') o código de pedido (por ejemplo '#FAR-0001'). Debe incluir al menos uno de los dos."
+          }
+        },
+        "required": ["texto"],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "salud",
+      "description": "Verifica que la API de la farmacia esté disponible y respondiendo. Úsela para monitoreo o antes de una demo; no es una consulta de negocio.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  }
+]
+```
+
+### Cómo convertir cada llamada en el request HTTP
+
+```js
+const URL_AGENTE = 'https://discussing-devices-consecutive-offers.trycloudflare.com';
+const SECRETO = process.env.AGENTE_SECRETO; // TELEGRAM_WEBHOOK_SECRET
+
+function bodyDeHerramienta(nombre, args) {
+  if (nombre === 'consultar_stock') return { accion: 'consulta', texto: args.texto };
+  if (nombre === 'estado_pedido') return { accion: 'estado', texto: args.texto };
+  if (nombre === 'salud') return { accion: 'salud' };
+  if (nombre === 'crear_reserva') {
+    // El subflujo US-05 espera una sola frase con este formato:
+    const { remedio, cantidad, rut, direccion, sector } = args;
+    return {
+      accion: 'reserva',
+      texto: `reservar ${remedio} x${cantidad} rut ${rut}, ${direccion}, ${sector}`
+    };
+  }
+  throw new Error('herramienta desconocida: ' + nombre);
+}
+
+async function llamarAgente(nombre, args) {
+  const r = await fetch(URL_AGENTE + '/webhook/agente', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-agente-secret': SECRETO },
+    body: JSON.stringify(bodyDeHerramienta(nombre, args)),
+    signal: AbortSignal.timeout(30000) // las acciones escriben en Google Sheets: 20-30 s
+  });
+  if (r.status === 401) throw new Error('credencial del agente inválida');
+  const json = await r.json();
+  if (!json.ok) throw new Error(json.error || 'la farmacia devolvió ok:false');
+  return json; // { ok, accion, reply, codigo? }
+}
+```
+
+---
+
+## 5. Flujo sugerido de llamada
+
+1. El agente escucha al vecino y detecta la intención.
+2. **Consulta:** llama `consultar_stock` con lo que dijo el vecino. Lee `reply` en voz alta
+   (incluye precio, stock y, si está agotado, alternativas). No inventa datos: todo lo que
+   dice viene de la planilla oficial.
+3. **Reserva:** si el vecino quiere reservar, junta **en la conversación** los cinco datos
+   (remedio + cantidad, RUT, dirección y sector; el sector debe ser uno de los tres de
+   Peñalolén). Recién entonces llama `crear_reserva` **una sola vez**. Lee el `reply` y,
+   si viene `codigo`, dicta el `#FAR-XXXX`.
+4. **Seguimiento:** para cualquier consulta posterior llama `estado_pedido` con el RUT o el
+   código. No hace falta recordar el RUT entre llamadas: la farmacia lo busca en la planilla.
+5. **Errores:** si `ok:false`, lee o adapta el `error`. Los errores de datos (falta RUT,
+   sector no cubierto) se corrigen en la conversación; los de infraestructura se reintentan
+   una vez como máximo.
+6. **Salud / demo:** antes de la demo, `salud` para verificar que la API responde.
+
+### Límites operativos a tener en cuenta
+
+- **Latencia:** entre ~0,1 s (`salud`) y ~2-12 s (`consulta`/`reserva`): cada acción lee
+  Google Sheets y envía la confirmación por Telegram. Configurar timeout ≥ 30 s.
+- **Serialización:** n8n procesa una ejecución a la vez (`N8N_CONCURRENCY_PRODUCTION_LIMIT=1`).
+  Las llamadas deben ser secuenciales, no en paralelo.
+- **`chat_id`:** es el chat de Telegram donde los subflujos dejan la confirmación; si se
+  envía uno inventado o al que el bot no puede escribir, la acción falla (HTTP 200 con
+  `ok:false`). Omitirlo: usa el chat administrativo de la farmacia.
+- **La confirmación también llega por Telegram** al chat configurado: es el mismo texto que
+  devuelve la API. El canal de voz y el bot comparten la misma planilla y las mismas reglas.
+- **Reintentos:** `reserva` no debe reintentarse a ciegas; US-05 tiene una ventana anti-duplicados
+  de 2 minutos y, ante una duda, `estado` con el RUT o el código confirma si se creó.

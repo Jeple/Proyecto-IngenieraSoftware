@@ -45,7 +45,7 @@ El detalle técnico de todas las decisiones está en el [registro de decisiones 
 
 **Por qué.**
 - Un cambio queda acotado a un flujo. En el Sprint 3 corregimos los mensajes de estado del pedido (defectos D-19 y D-20) tocando solo US-06, sin riesgo para la reserva ni para las recetas.
-- Cada flujo se prueba por separado: hoy son 422 pruebas automáticas en 14 grupos, todas en verde.
+- Cada flujo se prueba por separado: hoy son 426 pruebas automáticas en 14 grupos, todas en verde.
 - Si un flujo falla, el resto sigue funcionando y la alerta indica cuál fue.
 
 **Qué costó.**

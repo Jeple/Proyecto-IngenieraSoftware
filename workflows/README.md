@@ -16,7 +16,7 @@ El prefijo corresponde a la historia que **origina** el flujo. Si una historia p
 
 ## Flujos que `levantar` no importa
 
-`scripts/local/lib/flujos.mjs` define los 9 flujos del alcance firmado. Los otros dos JSON de esta carpeta quedan fuera a propósito: `US-09-recetas-email.json` (canal IMAP, postergado; no tiene `id` fijo ni flujo de errores) y `smoke-test.json` (webhook `/webhook/health` de la prueba de humo del Sprint 0). No los importe junto con los demás.
+`scripts/local/lib/flujos.mjs` define los 10 flujos que se importan y publican: los 9 flujos de negocio del alcance firmado más `US-23-api-agente.json`, la API HTTP que usa el agente de voz externo (webhook `/webhook/agente` autenticado por el encabezado `x-agente-secret`). Los otros dos JSON de esta carpeta quedan fuera a propósito: `US-09-recetas-email.json` (canal IMAP, postergado; no tiene `id` fijo ni flujo de errores) y `smoke-test.json` (webhook `/webhook/health` de la prueba de humo del Sprint 0). No los importe junto con los demás.
 
 ## Exportar un workflow desde n8n
 
@@ -35,7 +35,7 @@ El prefijo corresponde a la historia que **origina** el flujo. Si una historia p
 
 **Los exportes de n8n nunca incluyen credenciales.** Cada desarrollador configura las suyas propias (Google Sheets/Drive, Telegram Bot API; el LLM NVIDIA NIM es opcional) en su instancia local de n8n, siguiendo el [Quickstart del README](../README.md). Los identificadores compartidos (por ejemplo `GOOGLE_SHEET_ID`) se toman del archivo `.env` local; los secretos nunca se commitean.
 
-Toda la mensajería del sistema pasa por **Telegram Bot API**. El bot tiene **un solo webhook** (`/webhook/telegram-bot`, router US-17); los subflujos se invocan internamente con *Execute Workflow* y el destinatario de cada respuesta es el `chat_id` del usuario.
+Toda la mensajería del vecino pasa por **Telegram Bot API**. El bot tiene **un solo webhook** (`/webhook/telegram-bot`, router US-17); los subflujos se invocan internamente con *Execute Workflow* y el destinatario de cada respuesta es el `chat_id` del usuario. El único otro webhook público es `/webhook/agente` (US-23), para el agente de voz externo: exige el encabezado `x-agente-secret` y devuelve el texto de la respuesta en JSON.
 
 **Credenciales (Entrega 2):** los nodos de Google Sheets y Drive referencian la credencial fija `farmaciaGoogleSA` (solo `id` y `name`, sin secretos). `scripts/local/levantar.mjs` la crea en n8n desde `secrets/service-account.json`, importa los flujos y los publica: no hay que enlazar nada a mano. La planilla y la carpeta se leen de `.env` con `$env` (en n8n 2.x los nodos Code no tienen `process.env`). Las reglas que debe cumplir todo workflow están en `scripts/test-workflows-n8n.mjs`.
 

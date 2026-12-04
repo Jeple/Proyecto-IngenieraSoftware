@@ -1,0 +1,685 @@
+{
+  "id": "farmaciaUS23agen",
+  "name": "API para agente externo",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agente",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "us23-node-01",
+      "name": "webhook_agente",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        320
+      ],
+      "webhookId": "us23-webhook-agente",
+      "notes": "API de herramientas para el agente de voz externo (Jarvis). Autenticación por encabezado x-agente-secret."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "/**\n * US-23 — validar_acceso (API para un agente externo).\n *\n * Valida el encabezado x-agente-secret contra $env.TELEGRAM_WEBHOOK_SECRET\n * (mismo secreto que firma el webhook de Telegram) y normaliza el cuerpo\n * { accion, texto, chat_id }. SIEMPRE devuelve UN ítem: nunca lanza, porque\n * el webhook responde con un nodo Respond to Webhook y una excepción aquí\n * dejaría la petición sin respuesta.\n *\n * autorizado: 'SI' | 'NO' (cadena, para comparar con el nodo IF).\n * accion: consulta | reserva | estado | salud | invalida.\n * motivo_error: texto para {ok:false,error} cuando la solicitud no es válida.\n * chat_id: el del cuerpo o, si no viene, TELEGRAM_ADMIN_CHAT_ID.\n */\nconst items = $input.all();\nconst primero = items[0] || {};\nconst json = primero && primero.json ? primero.json : (primero || {});\n\nfunction leerHeader(headers, nombre) {\n  if (!headers || typeof headers !== 'object') return undefined;\n  const buscado = String(nombre).toLowerCase();\n  const clave = Object.keys(headers).find(function (k) {\n    return String(k).toLowerCase() === buscado;\n  });\n  return clave === undefined ? undefined : headers[clave];\n}\n\nconst headers = json && json.headers && typeof json.headers === 'object' ? json.headers : {};\nconst secreto = $env.TELEGRAM_WEBHOOK_SECRET;\nconst recibido = leerHeader(headers, 'x-agente-secret');\nconst autorizado =\n  typeof secreto === 'string' && secreto !== '' &&\n  typeof recibido === 'string' && recibido === secreto;\n\n// n8n entrega el JSON ya parseado en body; se tolera que llegue como texto.\nlet cuerpo = json && json.body;\nif (typeof cuerpo === 'string') {\n  try { cuerpo = JSON.parse(cuerpo); } catch (err) { cuerpo = {}; }\n}\nif (!cuerpo || typeof cuerpo !== 'object' || Array.isArray(cuerpo)) cuerpo = {};\n\nconst ACCIONES = ['consulta', 'reserva', 'estado', 'salud'];\nconst accionCruda = typeof cuerpo.accion === 'string' ? cuerpo.accion.trim().toLowerCase() : '';\nconst texto = typeof cuerpo.texto === 'string' ? cuerpo.texto.trim() : '';\nconst chatPedido =\n  cuerpo.chat_id === undefined || cuerpo.chat_id === null ? '' : String(cuerpo.chat_id).trim();\nconst chatAdmin =\n  $env.TELEGRAM_ADMIN_CHAT_ID === undefined || $env.TELEGRAM_ADMIN_CHAT_ID === null\n    ? ''\n    : String($env.TELEGRAM_ADMIN_CHAT_ID).trim();\nconst chat_id = chatPedido !== '' ? chatPedido : chatAdmin;\n\nlet accion = 'invalida';\nlet motivo_error = '';\nif (ACCIONES.indexOf(accionCruda) === -1) {\n  motivo_error = accionCruda\n    ? 'accion no válida: \"' + accionCruda + '\" (use consulta, reserva, estado o salud)'\n    : 'falta el campo \"accion\" (consulta, reserva, estado o salud)';\n} else if (accionCruda !== 'salud') {\n  if (texto === '') {\n    motivo_error = 'falta el campo \"texto\" para la acción ' + accionCruda;\n  } else if (chat_id === '') {\n    motivo_error = 'falta \"chat_id\" y TELEGRAM_ADMIN_CHAT_ID no está configurado';\n  } else if (accionCruda === 'estado' && !/FAR-\\d{4}/i.test(texto) && !/\\b(\\d{1,2}\\.?\\d{3}\\.?\\d{3}-[\\dkK])\\b/.test(texto)) {\n    motivo_error = 'para \"estado\" indique un RUT (por ejemplo 11.111.111-1) o un código (por ejemplo #FAR-0001)';\n  } else {\n    accion = accionCruda;\n  }\n} else {\n  accion = accionCruda;\n}\n\nreturn [{\n  json: {\n    autorizado: autorizado ? 'SI' : 'NO',\n    accion: accion,\n    motivo_error: motivo_error,\n    texto: texto,\n    chat_id: chat_id\n  }\n}];\n"
+      },
+      "id": "us23-node-02",
+      "name": "validar_acceso",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        320
+      ],
+      "notes": "Valida x-agente-secret contra $env.TELEGRAM_WEBHOOK_SECRET y normaliza el cuerpo. Siempre devuelve un ítem."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "us23-cond-autorizado",
+              "leftValue": "={{ $json.autorizado }}",
+              "rightValue": "SI",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "us23-node-03",
+      "name": "si_autorizado",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: \"no autorizado\" } }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "us23-node-04",
+      "name": "responder_401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        540
+      ],
+      "notes": "HTTP 401 cuando falta el encabezado x-agente-secret o no coincide con el secreto del webhook de Telegram."
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "us23-regla-consulta",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "consulta",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "consulta"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "us23-regla-reserva",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "reserva",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reserva"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "us23-regla-estado",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "estado",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "estado"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "us23-regla-salud",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "salud",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "salud"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "invalida"
+        }
+      },
+      "id": "us23-node-05",
+      "name": "derivar_accion",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        720,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "/**\n * US-23 — preparar_consulta.\n *\n * Convierte { texto, chat_id } en el update sintético de Telegram que espera\n * US-04, reenviando el secreto en el encabezado X-Telegram-Bot-Api-Secret-Token\n * (el subflujo lo vuelve a validar: defensa en profundidad).\n *\n * Normaliza saludos y muletillas como el router US-17 antes de derivar: el\n * buscador difuso promedia TODAS las palabras y \"hola\"/\"hay\" bajan el puntaje\n * bajo el umbral de 0.72 (\"hola, ¿hay pregavalina 75?\" no encontraría nada).\n */\nconst RELLENO = new Set(['hola', 'holi', 'ola', 'alo', 'buenas', 'buenos', 'buen', 'dia', 'dias',\n  'tardes', 'noches', 'hay', 'tienen', 'tiene', 'tendran', 'tendra', 'queda', 'quedan', 'stock',\n  'disponible', 'disponibles', 'disponibilidad', 'precio', 'precios', 'valor', 'cuanto', 'cuesta',\n  'cuestan', 'vale', 'valen', 'sale', 'salen', 'el', 'la', 'los', 'las', 'lo', 'del', 'de', 'un',\n  'una', 'unos', 'unas', 'me', 'mi', 'por', 'favor', 'porfa', 'porfis', 'please', 'quiero',\n  'quisiera', 'necesito', 'necesitaria', 'busco', 'buscando', 'saber', 'si', 'consultar', 'consulta',\n  'preguntar', 'pregunta', 'remedio', 'remedios', 'medicamento', 'medicamentos', 'pastilla',\n  'pastillas', 'gracias', 'para', 'que', 'y', 'o', 'a', 'en', 'con', 'ustedes', 'usted', 'ahi',\n  'alguna', 'alguno', 'algun', 'farmacia', 'comunitaria', 'oiga', 'senor', 'senora', 'senorita',\n  'disculpe', 'consultarles', 'les', 'donde', 'puedo', 'comprar', 'conseguir', 'encontrar', 'venden',\n  'vende', 'todavia', 'aun', 'ahora', 'hoy']);\n\nfunction sinTildes(s) {\n  return String(s === null || s === undefined ? '' : s)\n    .toLowerCase()\n    .normalize('NFD')\n    .replace(/[\\u0300-\\u036f]/g, '');\n}\n\nfunction limpiarConsulta(texto) {\n  const tokens = sinTildes(texto)\n    .replace(/[¿?¡!.,;:()\"'*]+/g, ' ')\n    .split(/\\s+/)\n    .filter(function (t) { return t.length > 0; });\n  return tokens.filter(function (t) { return !RELLENO.has(t); }).join(' ').trim();\n}\n\n/** Update de Telegram sintético con el que el router invoca a los subflujos. */\nfunction construirUpdate(texto, chatId) {\n  const numero = Number(chatId);\n  const idValido = Number.isFinite(numero) && numero !== 0;\n  return {\n    update_id: Date.now() % 2000000000,\n    message: {\n      message_id: 1,\n      date: Math.floor(Date.now() / 1000),\n      chat: { id: idValido ? numero : String(chatId), type: 'private' },\n      from: { id: idValido ? numero : 0, is_bot: false, first_name: 'Agente' },\n      text: texto\n    }\n  };\n}\n\nconst entrada = $input.first().json;\nconst limpio = limpiarConsulta(entrada.texto);\nconst texto = limpio !== '' ? limpio : entrada.texto;\nconst update = construirUpdate(texto, entrada.chat_id);\nreturn [{\n  json: {\n    headers: { 'x-telegram-bot-api-secret-token': $env.TELEGRAM_WEBHOOK_SECRET },\n    body: update\n  }\n}];\n"
+      },
+      "id": "us23-node-06",
+      "name": "preparar_consulta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "farmaciaUS04cons"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "us23-node-07",
+      "name": "llamar_us04",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1180,
+        0
+      ],
+      "onError": "continueErrorOutput",
+      "notes": "Mismo mapeo de entrada que el router US-17: el update va en el ítem y el subflujo lo valida de nuevo con el secreto."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "/**\n * US-23 — extraer_consulta.\n *\n * Extrae el texto que US-04 envió por Telegram (reply). alwaysOutputData\n * garantiza que este nodo corra incluso si el subflujo no devolvió ítems.\n */\n/**\n * El nodo Execute Workflow devuelve la salida del ÚLTIMO nodo del subflujo: la\n * respuesta de la API de Telegram a sendMessage, con el texto enviado en\n * result.text. Se aceptan también { message } y { text } por si un subflujo\n * cambiara su nodo final. Nunca lanza: el webhook debe responder siempre.\n */\nfunction textoDeRespuesta(item) {\n  const json = item && item.json ? item.json : (item || {});\n  if (json && json.result && typeof json.result.text === 'string') return json.result.text;\n  if (json && typeof json.message === 'string') return json.message;\n  if (json && json.ok === true && typeof json.text === 'string') return json.text;\n  return '';\n}\n\ntry {\n  const items = $input.all();\n  const reply = textoDeRespuesta(items[0]);\n  if (reply === '') {\n    return [{ json: { ok: false, error: 'US-04 no devolvió texto de respuesta' } }];\n  }\n  return [{ json: { ok: true, accion: 'consulta', reply: reply } }];\n} catch (err) {\n  return [{ json: { ok: false, error: 'error al leer la respuesta de US-04: ' + (err && err.message ? err.message : String(err)) } }];\n}\n"
+      },
+      "id": "us23-node-08",
+      "name": "extraer_consulta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        0
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "us23-node-09",
+      "name": "responder_consulta",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1620,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "/**\n * US-23 — preparar_estado.\n *\n * Update sintético de Telegram para US-06. No reescribe el texto: el subflujo\n * extrae el código #FAR-XXXX o el RUT con sus propias reglas (la validación de\n * acceso ya garantizó que el texto trae uno de los dos).\n */\nfunction construirUpdate(texto, chatId) {\n  const numero = Number(chatId);\n  const idValido = Number.isFinite(numero) && numero !== 0;\n  return {\n    update_id: Date.now() % 2000000000,\n    message: {\n      message_id: 1,\n      date: Math.floor(Date.now() / 1000),\n      chat: { id: idValido ? numero : String(chatId), type: 'private' },\n      from: { id: idValido ? numero : 0, is_bot: false, first_name: 'Agente' },\n      text: texto\n    }\n  };\n}\n\nconst entrada = $input.first().json;\nconst update = construirUpdate(entrada.texto, entrada.chat_id);\nreturn [{\n  json: {\n    headers: { 'x-telegram-bot-api-secret-token': $env.TELEGRAM_WEBHOOK_SECRET },\n    body: update\n  }\n}];\n"
+      },
+      "id": "us23-node-10",
+      "name": "preparar_estado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "farmaciaUS06traz"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "us23-node-11",
+      "name": "llamar_us06",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1180,
+        180
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "/**\n * US-23 — extraer_estado.\n *\n * Extrae el texto que US-06 envió por Telegram (reply).\n */\n/**\n * El nodo Execute Workflow devuelve la salida del ÚLTIMO nodo del subflujo: la\n * respuesta de la API de Telegram a sendMessage, con el texto enviado en\n * result.text. Se aceptan también { message } y { text } por si un subflujo\n * cambiara su nodo final. Nunca lanza: el webhook debe responder siempre.\n */\nfunction textoDeRespuesta(item) {\n  const json = item && item.json ? item.json : (item || {});\n  if (json && json.result && typeof json.result.text === 'string') return json.result.text;\n  if (json && typeof json.message === 'string') return json.message;\n  if (json && json.ok === true && typeof json.text === 'string') return json.text;\n  return '';\n}\n\ntry {\n  const items = $input.all();\n  const reply = textoDeRespuesta(items[0]);\n  if (reply === '') {\n    return [{ json: { ok: false, error: 'US-06 no devolvió texto de respuesta' } }];\n  }\n  return [{ json: { ok: true, accion: 'estado', reply: reply } }];\n} catch (err) {\n  return [{ json: { ok: false, error: 'error al leer la respuesta de US-06: ' + (err && err.message ? err.message : String(err)) } }];\n}\n"
+      },
+      "id": "us23-node-12",
+      "name": "extraer_estado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        180
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "us23-node-13",
+      "name": "responder_estado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1620,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "/**\n * US-23 — preparar_reserva.\n *\n * Update sintético de Telegram para US-05. Quita saludos iniciales (\"hola,\n * reservar ...\" -> \"reservar ...\") porque US-05 toma el primer segmento antes\n * de la coma como nombre del remedio; el resto del formato lo interpreta el\n * propio subflujo: \"reservar <producto> x<cantidad> rut <RUT>, <dirección>, <sector>\".\n */\nfunction sinSaludoInicial(texto) {\n  return String(texto === null || texto === undefined ? '' : texto)\n    .replace(/^\\s*(?:(?:hola|holi|ola|alo|buenas|buenos|buen\\s+d[ií]a|buenas\\s+tardes|buenas\\s+noches)\\b[,\\s]*)+/i, '')\n    .trim();\n}\n\nfunction construirUpdate(texto, chatId) {\n  const numero = Number(chatId);\n  const idValido = Number.isFinite(numero) && numero !== 0;\n  return {\n    update_id: Date.now() % 2000000000,\n    message: {\n      message_id: 1,\n      date: Math.floor(Date.now() / 1000),\n      chat: { id: idValido ? numero : String(chatId), type: 'private' },\n      from: { id: idValido ? numero : 0, is_bot: false, first_name: 'Agente' },\n      text: texto\n    }\n  };\n}\n\nconst entrada = $input.first().json;\nconst texto = sinSaludoInicial(entrada.texto) || entrada.texto;\nconst update = construirUpdate(texto, entrada.chat_id);\nreturn [{\n  json: {\n    headers: { 'x-telegram-bot-api-secret-token': $env.TELEGRAM_WEBHOOK_SECRET },\n    body: update\n  }\n}];\n"
+      },
+      "id": "us23-node-14",
+      "name": "preparar_reserva",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "farmaciaUS05rese"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "us23-node-15",
+      "name": "llamar_us05",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1180,
+        360
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "/**\n * US-23 — extraer_reserva.\n *\n * Extrae el texto que US-05 envió por Telegram (reply) y el código #FAR-XXXX\n * que trae la confirmación. codigo queda en null si el subflujo rechazó la\n * reserva (agotado, sin stock, fuera de cobertura, ...).\n */\n/**\n * El nodo Execute Workflow devuelve la salida del ÚLTIMO nodo del subflujo: la\n * respuesta de la API de Telegram a sendMessage, con el texto enviado en\n * result.text. Se aceptan también { message } y { text } por si un subflujo\n * cambiara su nodo final. Nunca lanza: el webhook debe responder siempre.\n */\nfunction textoDeRespuesta(item) {\n  const json = item && item.json ? item.json : (item || {});\n  if (json && json.result && typeof json.result.text === 'string') return json.result.text;\n  if (json && typeof json.message === 'string') return json.message;\n  if (json && json.ok === true && typeof json.text === 'string') return json.text;\n  return '';\n}\n\ntry {\n  const items = $input.all();\n  const reply = textoDeRespuesta(items[0]);\n  if (reply === '') {\n    return [{ json: { ok: false, error: 'US-05 no devolvió texto de respuesta' } }];\n  }\n  const m = /#?\\s*(FAR-\\d{4})/i.exec(reply);\n  return [{\n    json: {\n      ok: true,\n      accion: 'reserva',\n      reply: reply,\n      codigo: m ? '#' + m[1].toUpperCase() : null\n    }\n  }];\n} catch (err) {\n  return [{ json: { ok: false, error: 'error al leer la respuesta de US-05: ' + (err && err.message ? err.message : String(err)) } }];\n}\n"
+      },
+      "id": "us23-node-16",
+      "name": "extraer_reserva",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        360
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "us23-node-17",
+      "name": "responder_reserva",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1620,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, servicio: \"agente-farmacia\", version: \"v0.1\" } }}",
+        "options": {}
+      },
+      "id": "us23-node-18",
+      "name": "responder_salud",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: $json.motivo_error || \"solicitud no válida\" } }}",
+        "options": {}
+      },
+      "id": "us23-node-19",
+      "name": "responder_error_entrada",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: $json.error || $json.message || \"error interno del flujo\" } }}",
+        "options": {}
+      },
+      "id": "us23-node-20",
+      "name": "responder_error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1400,
+        620
+      ],
+      "notes": "Errores de los subflujos (Telegram, Google Sheets, ...): HTTP 200 con ok:false, como pide el contrato del agente."
+    }
+  ],
+  "connections": {
+    "webhook_agente": {
+      "main": [
+        [
+          {
+            "node": "validar_acceso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "validar_acceso": {
+      "main": [
+        [
+          {
+            "node": "si_autorizado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "si_autorizado": {
+      "main": [
+        [
+          {
+            "node": "derivar_accion",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "responder_401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "derivar_accion": {
+      "main": [
+        [
+          {
+            "node": "preparar_consulta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "preparar_reserva",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "preparar_estado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "responder_salud",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "responder_error_entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "preparar_consulta": {
+      "main": [
+        [
+          {
+            "node": "llamar_us04",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "llamar_us04": {
+      "main": [
+        [
+          {
+            "node": "extraer_consulta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "responder_error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "extraer_consulta": {
+      "main": [
+        [
+          {
+            "node": "responder_consulta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "preparar_estado": {
+      "main": [
+        [
+          {
+            "node": "llamar_us06",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "llamar_us06": {
+      "main": [
+        [
+          {
+            "node": "extraer_estado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "responder_error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "extraer_estado": {
+      "main": [
+        [
+          {
+            "node": "responder_estado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "preparar_reserva": {
+      "main": [
+        [
+          {
+            "node": "llamar_us05",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "llamar_us05": {
+      "main": [
+        [
+          {
+            "node": "extraer_reserva",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "responder_error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "extraer_reserva": {
+      "main": [
+        [
+          {
+            "node": "responder_reserva",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "farmaciaUS21aler"
+  },
+  "pinData": {},
+  "meta": {},
+  "versionId": "8ceba953-bde2-4f65-9e0f-6346de57872f",
+  "tags": []
+}
