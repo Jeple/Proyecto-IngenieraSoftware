@@ -15,5 +15,6 @@ Documentos del cierre del semestre (Sprint 3). El informe final enlaza aquí par
 | [Checklist de la entrega final](checklist-entrega-final.md) | La pauta de la profesora punto por punto y lo que falta hacer, con responsables y comandos |
 | [Notas de la release v0.1.0](release-v0.1.0.md) | Texto para publicar la versión en GitHub |
 | [Issues pendientes](issues/) | Cuerpos de los 12 issues de la v0.1 y el script que los crea y cierra las historias terminadas |
+| [Integración de voz para la demo](../integracion-jarvis.md) | Extensión experimental fuera del alcance firmado: agente Jarvis con NVIDIA NIM y Deepgram contra la API de US-23 |
 
 Documentos de sprints anteriores que siguen vigentes: [plan de pruebas de aceptación](../plan-pruebas-aceptacion.md), [guía de instalación local](../guia-instalacion-local.md), [registro de decisiones](../entrega-2/decisiones-diseno.md), [estrategia de pruebas](../entrega-2/estrategia-pruebas.md) y [matriz de riesgos](../entrega-2/matriz-riesgos-seguridad.md).

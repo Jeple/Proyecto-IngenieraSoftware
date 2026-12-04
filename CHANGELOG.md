@@ -2,6 +2,12 @@
 
 Cambios relevantes por sprint. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Las versiones corresponden a los tags de cada sprint (líneas base).
 
+## [Unreleased]
+
+### Agregado
+- Integración experimental de voz para la demo: agente «Jarvis» con NVIDIA NIM y Deepgram, conectado a la farmacia por la API HTTP de herramientas de US-23 (`workflows/US-23-api-agente.json`, webhook `/webhook/agente`).
+- Es una extensión de demostración **fuera del alcance firmado de la v0.1**: no reemplaza el canal de Telegram ni entra en el soporte comprometido. El contrato y la evidencia están en [`docs/integracion-jarvis.md`](docs/integracion-jarvis.md).
+
 ## [0.1.0] · Sprint 3 · primera versión del producto (cierre del semestre, diciembre de 2026)
 
 Versión v0.1 del producto: el alcance firmado completo, con las correcciones y la calidad del Sprint 3. La numeración semántica empieza aquí; las etiquetas `v0.1-sprint1` y `v0.2-sprint2` quedan como líneas base de los sprints anteriores.
