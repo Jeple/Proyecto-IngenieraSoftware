@@ -67,7 +67,7 @@ const DESCRIPCIONES = {
   },
   'US-23-api-agente.json': {
     titulo: 'API para agente de voz externo',
-    resumen: 'Expone por HTTP la consulta de stock, la reserva y el estado del pedido para un agente de voz (Jarvis), reutilizando los flujos de Telegram y devolviendo el texto de la respuesta en JSON.'
+    resumen: 'Expone por HTTP la consulta de stock, la reserva y el estado del pedido para un agente de voz (Jarvis), reutilizando los flujos de Telegram, y entrega además el catálogo completo con stock en una sola llamada, siempre en JSON.'
   }
 };
 
@@ -181,7 +181,10 @@ const NODE_LABELS = {
   responder_401: 'Rechaza (401)',
   responder_consulta: 'Responde al agente',
   responder_estado: 'Responde al agente',
-  responder_reserva: 'Responde al agente'
+  responder_reserva: 'Responde al agente',
+  build_catalogo: 'Arma el catálogo con stock',
+  armar_error_catalogo: 'Arma el error',
+  responder_catalogo: 'Responde el catálogo'
 };
 
 function labelFor(name) {

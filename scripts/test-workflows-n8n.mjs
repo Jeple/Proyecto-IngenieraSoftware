@@ -122,7 +122,7 @@ check('6d cada destino del router existe y tiene entrada interna', destinos.ever
 check('6e los subflujos espera a que terminen (serializa la escritura)', router.nodes.filter((n) => n.type === 'n8n-nodes-base.executeWorkflow').every((n) => n.parameters.options && n.parameters.options.waitForSubWorkflow === true));
 check('6f si un subflujo falla, el vecino recibe un aviso', router.nodes.filter((n) => n.type === 'n8n-nodes-base.executeWorkflow').every((n) => n.onError === 'continueErrorOutput' && JSON.stringify(router.connections[n.name]).includes('responder_falla')));
 
-// 6g-6j: API para el agente de voz externo (US-23). Es el segundo webhook
+// 6g-6m: API para el agente de voz externo (US-23). Es el segundo webhook
 // público del prototipo; el de Telegram sigue siendo exclusivo del bot.
 const agente = wfs['US-23-api-agente.json'];
 const webhookAgente = agente.nodes.find((n) => n.type === 'n8n-nodes-base.webhook');
@@ -131,12 +131,59 @@ check('6g el agente externo tiene su webhook POST /agente con respuesta propia',
   webhookAgente.parameters.responseMode === 'responseNode', webhookAgente && webhookAgente.parameters);
 const accionesAgente = agente.nodes.filter((n) => n.type === 'n8n-nodes-base.switch')
   .flatMap((n) => (n.parameters.rules.values || []).map((r) => r.outputKey));
-check('6h el switch del agente cubre las 4 acciones', ['consulta', 'reserva', 'estado', 'salud'].every((a) => accionesAgente.includes(a)), accionesAgente);
+check('6h el switch del agente cubre las 5 acciones (incluida catalogo)',
+  ['consulta', 'reserva', 'estado', 'salud', 'catalogo'].every((a) => accionesAgente.includes(a)), accionesAgente);
 const destinosAgente = agente.nodes.filter((n) => n.type === 'n8n-nodes-base.executeWorkflow').map((n) => n.parameters.workflowId.value);
 check('6i el agente reutiliza US-04, US-05 y US-06 por id (sin duplicar lógica)',
   destinosAgente.length === 3 && ['farmaciaUS04cons', 'farmaciaUS05rese', 'farmaciaUS06traz'].every((id) => destinosAgente.includes(id)), destinosAgente);
 const respuestasAgente = agente.nodes.filter((n) => n.type === 'n8n-nodes-base.respondToWebhook');
-check('6j toda rama del agente responde con Respond to Webhook (401, salud, error y 3 acciones)', respuestasAgente.length >= 6, respuestasAgente.length);
+check('6j toda rama del agente responde con Respond to Webhook (401, salud, errores y 4 acciones)', respuestasAgente.length >= 8, respuestasAgente.length);
+// La acción catalogo NO delega en Telegram: lee las dos hojas dentro de US-23
+// (mismos nodos que US-04) y responde el JSON combinado por un Code node.
+const agentePorNombre = new Map(agente.nodes.map((n) => [n.name, n]));
+const hojasCatalogo = ['read_catalogo', 'read_inventario'];
+check('6k la acción catalogo lee catalogo e inventario con la credencial de Sheets',
+  hojasCatalogo.every((nombre) => {
+    const n = agentePorNombre.get(nombre);
+    return !!n && n.type === 'n8n-nodes-base.googleSheets' && n.parameters.operation === 'read' &&
+      n.parameters.authentication === 'serviceAccount' &&
+      !!n.credentials && !!n.credentials.googleApi && n.credentials.googleApi.id === CREDENCIAL_GOOGLE.id &&
+      n.parameters.documentId.value === '={{ $env.GOOGLE_SHEET_ID }}' &&
+      n.executeOnce === true && n.alwaysOutputData === true;
+  }), hojasCatalogo.filter((nombre) => !agentePorNombre.has(nombre)));
+const sigueA = (desde, hacia) =>
+  ((agente.connections[desde] && agente.connections[desde].main) || [])
+    .some((salida) => (salida || []).some((c) => c.node === hacia));
+// Nodos alcanzables desde la rama catalogo (incluye la salida de error): ningún
+// nodo HTTP/Telegram, un único final en Respond to Webhook.
+const alcanzablesCatalogo = (() => {
+  const vistos = new Set();
+  const cola = ['read_catalogo'];
+  while (cola.length) {
+    const nombre = cola.shift();
+    if (vistos.has(nombre) || !agentePorNombre.has(nombre)) continue;
+    vistos.add(nombre);
+    for (const salida of ((agente.connections[nombre] || {}).main || [])) {
+      for (const c of salida || []) cola.push(c.node);
+    }
+  }
+  return [...vistos];
+})();
+const ramaCatalogo = (() => {
+  const switchAgente = agente.nodes.find((n) => n.type === 'n8n-nodes-base.switch');
+  const salida = (switchAgente.parameters.rules.values || []).findIndex((r) => r.outputKey === 'catalogo');
+  const conectado = (((agente.connections[switchAgente.name] || {}).main) || [])[salida] || [];
+  return salida >= 0 && conectado.some((c) => c.node === 'read_catalogo') &&
+    sigueA('read_catalogo', 'read_inventario') && sigueA('read_inventario', 'build_catalogo') &&
+    sigueA('build_catalogo', 'responder_catalogo') &&
+    alcanzablesCatalogo.includes('responder_catalogo') &&
+    alcanzablesCatalogo.every((nombre) => agentePorNombre.get(nombre).type !== 'n8n-nodes-base.httpRequest');
+})();
+check('6l la rama catalogo termina en responder_catalogo y no pasa por Telegram', ramaCatalogo, alcanzablesCatalogo);
+const validadorAgente = agentePorNombre.get('validar_acceso');
+check('6m validar_acceso acepta "catalogo" sin exigir texto ni chat_id',
+  !!validadorAgente && validadorAgente.parameters.jsCode.includes("'catalogo'") &&
+  validadorAgente.parameters.jsCode.includes("accionCruda !== 'catalogo'"));
 
 // 7. Configuración del flujo
 check('7a todos apuntan a US-21 como flujo de errores', archivos.filter((f) => !f.startsWith('US-21')).every((f) => wfs[f].settings && wfs[f].settings.errorWorkflow === 'farmaciaUS21aler'));

@@ -331,8 +331,8 @@
 </section>
 <section class="wf" id="wf-10">
   <h2>API para agente de voz externo <span class="file">US-23-api-agente.json</span></h2>
-  <p class="resumen">Expone por HTTP la consulta de stock, la reserva y el estado del pedido para un agente de voz (Jarvis), reutilizando los flujos de Telegram y devolviendo el texto de la respuesta en JSON.</p>
-  <div class="diagram-wrap"><svg class="diagram" viewBox="-46 -46 1922 878" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagrama de API para agente de voz externo">
+  <p class="resumen">Expone por HTTP la consulta de stock, la reserva y el estado del pedido para un agente de voz (Jarvis), reutilizando los flujos de Telegram, y entrega además el catálogo completo con stock en una sola llamada, siempre en JSON.</p>
+  <div class="diagram-wrap"><svg class="diagram" viewBox="-46 -46 1922 1198" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagrama de API para agente de voz externo">
 <defs><marker id="arrow-10" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#9aa4ac" /></marker></defs>
 <path d="M 210 353 C 256 353, 194 353, 240 353" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
 <path d="M 450 353 C 496 353, 434 353, 480 353" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
@@ -342,6 +342,7 @@
 <path d="M 930 366 C 976 366, 914 393, 960 393" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
 <path d="M 930 353 C 976 353, 914 213, 960 213" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
 <path d="M 930 353 C 976 353, 914 573, 960 573" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
+<path d="M 930 353 C 976 353, 914 933, 960 933" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
 <path d="M 930 353 C 976 353, 914 753, 960 753" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
 <path d="M 1170 33 C 1216 33, 1134 33, 1180 33" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
 <path d="M 1390 20 C 1436 20, 1354 33, 1400 33" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
@@ -355,6 +356,12 @@
 <path d="M 1390 380 C 1436 380, 1354 393, 1400 393" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
 <path d="M 1390 406 C 1436 406, 1354 653, 1400 653" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
 <path d="M 1610 393 C 1656 393, 1574 393, 1620 393" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
+<path d="M 1170 920 C 1216 920, 1134 933, 1180 933" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
+<path d="M 1170 946 C 1216 946, 1354 1073, 1400 1073" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
+<path d="M 1390 920 C 1436 920, 1354 933, 1400 933" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
+<path d="M 1390 946 C 1436 946, 1354 1073, 1400 1073" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
+<path d="M 1610 933 C 1656 933, 1574 933, 1620 933" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
+<path d="M 1610 1073 C 1656 1073, 1574 933, 1620 933" fill="none" stroke="#9aa4ac" stroke-width="1.8" marker-end="url(#arrow-10)" />
 <g><rect x="0" y="320" width="210" height="66" rx="10" fill="#ffffff" stroke="#0969da" stroke-width="1.6" /><text x="12" y="338" font-size="10" fill="#0969da" letter-spacing="0.6">MENSAJE</text><text x="12" y="358" font-size="13" font-weight="600" fill="#1c2126">Recibe al agente</text><text x="12" y="375" font-size="9.5" fill="#98a2aa" font-family="Consolas, Menlo, monospace">webhook_agente</text></g>
 <g><rect x="240" y="320" width="210" height="66" rx="10" fill="#ffffff" stroke="#57606a" stroke-width="1.6" /><text x="252" y="338" font-size="10" fill="#57606a" letter-spacing="0.6">LÓGICA</text><text x="252" y="358" font-size="13" font-weight="600" fill="#1c2126">Valida el secreto</text><text x="252" y="375" font-size="9.5" fill="#98a2aa" font-family="Consolas, Menlo, monospace">validar_acceso</text></g>
 <g><rect x="480" y="320" width="210" height="66" rx="10" fill="#ffffff" stroke="#bc4c00" stroke-width="1.6" /><text x="492" y="338" font-size="10" fill="#bc4c00" letter-spacing="0.6">DECISIÓN</text><text x="492" y="358" font-size="13" font-weight="600" fill="#1c2126">¿Está autorizado?</text><text x="492" y="375" font-size="9.5" fill="#98a2aa" font-family="Consolas, Menlo, monospace">si_autorizado</text></g>
@@ -375,6 +382,11 @@
 <g><rect x="960" y="540" width="210" height="66" rx="10" fill="#ffffff" stroke="#0969da" stroke-width="1.6" /><text x="972" y="558" font-size="10" fill="#0969da" letter-spacing="0.6">RESPUESTA</text><text x="972" y="578" font-size="13" font-weight="600" fill="#1c2126">Responde salud</text><text x="972" y="595" font-size="9.5" fill="#98a2aa" font-family="Consolas, Menlo, monospace">responder_salud</text></g>
 <g><rect x="960" y="720" width="210" height="66" rx="10" fill="#ffffff" stroke="#0969da" stroke-width="1.6" /><text x="972" y="738" font-size="10" fill="#0969da" letter-spacing="0.6">RESPUESTA</text><text x="972" y="758" font-size="13" font-weight="600" fill="#1c2126">Responde el error</text><text x="972" y="775" font-size="9.5" fill="#98a2aa" font-family="Consolas, Menlo, monospace">responder_error_entrada</text></g>
 <g><rect x="1400" y="620" width="210" height="66" rx="10" fill="#ffffff" stroke="#0969da" stroke-width="1.6" /><text x="1412" y="638" font-size="10" fill="#0969da" letter-spacing="0.6">RESPUESTA</text><text x="1412" y="658" font-size="13" font-weight="600" fill="#1c2126">Responde el error</text><text x="1412" y="675" font-size="9.5" fill="#98a2aa" font-family="Consolas, Menlo, monospace">responder_error</text></g>
+<g><rect x="960" y="900" width="210" height="66" rx="10" fill="#ffffff" stroke="#1a7f37" stroke-width="1.6" /><text x="972" y="918" font-size="10" fill="#1a7f37" letter-spacing="0.6">PLANILLA</text><text x="972" y="938" font-size="13" font-weight="600" fill="#1c2126">Lee el catálogo</text><text x="972" y="955" font-size="9.5" fill="#98a2aa" font-family="Consolas, Menlo, monospace">read_catalogo</text></g>
+<g><rect x="1180" y="900" width="210" height="66" rx="10" fill="#ffffff" stroke="#1a7f37" stroke-width="1.6" /><text x="1192" y="918" font-size="10" fill="#1a7f37" letter-spacing="0.6">PLANILLA</text><text x="1192" y="938" font-size="13" font-weight="600" fill="#1c2126">Lee el stock</text><text x="1192" y="955" font-size="9.5" fill="#98a2aa" font-family="Consolas, Menlo, monospace">read_inventario</text></g>
+<g><rect x="1400" y="900" width="210" height="66" rx="10" fill="#ffffff" stroke="#57606a" stroke-width="1.6" /><text x="1412" y="918" font-size="10" fill="#57606a" letter-spacing="0.6">LÓGICA</text><text x="1412" y="938" font-size="13" font-weight="600" fill="#1c2126">Arma el catálogo con stock</text><text x="1412" y="955" font-size="9.5" fill="#98a2aa" font-family="Consolas, Menlo, monospace">build_catalogo</text></g>
+<g><rect x="1400" y="1040" width="210" height="66" rx="10" fill="#ffffff" stroke="#57606a" stroke-width="1.6" /><text x="1412" y="1058" font-size="10" fill="#57606a" letter-spacing="0.6">LÓGICA</text><text x="1412" y="1078" font-size="13" font-weight="600" fill="#1c2126">Arma el error</text><text x="1412" y="1095" font-size="9.5" fill="#98a2aa" font-family="Consolas, Menlo, monospace">armar_error_catalogo</text></g>
+<g><rect x="1620" y="900" width="210" height="66" rx="10" fill="#ffffff" stroke="#0969da" stroke-width="1.6" /><text x="1632" y="918" font-size="10" fill="#0969da" letter-spacing="0.6">RESPUESTA</text><text x="1632" y="938" font-size="13" font-weight="600" fill="#1c2126">Responde el catálogo</text><text x="1632" y="955" font-size="9.5" fill="#98a2aa" font-family="Consolas, Menlo, monospace">responder_catalogo</text></g>
 </svg></div>
 </section>
 <section class="wf" id="wf-pwa">
