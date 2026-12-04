@@ -29,6 +29,7 @@ const VERSIONES = {
   'n8n-nodes-base.executeWorkflow': [1, 1.1, 1.2, 1.3, 1.4],
   'n8n-nodes-base.executeWorkflowTrigger': [1, 1.1, 1.2, 1.3],
   'n8n-nodes-base.scheduleTrigger': [1, 1.1, 1.2, 1.3, 1.4],
+  'n8n-nodes-base.respondToWebhook': [1, 1.1, 1.2, 1.3, 1.4, 1.5],
   'n8n-nodes-base.errorTrigger': [1]
 };
 
@@ -105,10 +106,12 @@ check('5d Drive con OAuth2, credencial fija y carpeta desde .env', drive.length 
   !n.credentials || !n.credentials.googleDriveOAuth2Api || n.credentials.googleDriveOAuth2Api.id !== CREDENCIAL_DRIVE_OAUTH.id ||
   !/GOOGLE_DRIVE_RECETAS_FOLDER_ID/.test(JSON.stringify(n.parameters.folderId))).length === 0);
 
-// 6. Entradas: un solo webhook público
+// 6. Entradas públicas: el bot de Telegram tiene UN webhook y el agente externo
+//    tiene el suyo, con respuesta propia (nodos Respond to Webhook).
 const webhooks = todos((n) => n.type === 'n8n-nodes-base.webhook');
-check('6a un único webhook público', webhooks.length === 1 && webhooks[0].n.parameters.path === WEBHOOK_PATH, webhooks.map(({ f, n }) => f + ':' + n.parameters.path));
-check('6b el webhook responde de inmediato (onReceived)', webhooks.every(({ n }) => n.parameters.responseMode === 'onReceived'));
+const webhooksTelegram = webhooks.filter(({ n }) => n.parameters.path === WEBHOOK_PATH);
+check('6a el bot de Telegram tiene un único webhook público', webhooksTelegram.length === 1, webhooks.map(({ f, n }) => f + ':' + n.parameters.path));
+check('6b el webhook de Telegram responde de inmediato (onReceived)', webhooksTelegram.every(({ n }) => n.parameters.responseMode === 'onReceived'));
 const router = wfs['US-17-router-telegram.json'];
 const destinos = router.nodes.filter((n) => n.type === 'n8n-nodes-base.executeWorkflow').map((n) => n.parameters.workflowId.value);
 check('6c el router deriva a 7 subflujos', destinos.length === 7, destinos);
@@ -118,6 +121,22 @@ check('6d cada destino del router existe y tiene entrada interna', destinos.ever
 }));
 check('6e los subflujos espera a que terminen (serializa la escritura)', router.nodes.filter((n) => n.type === 'n8n-nodes-base.executeWorkflow').every((n) => n.parameters.options && n.parameters.options.waitForSubWorkflow === true));
 check('6f si un subflujo falla, el vecino recibe un aviso', router.nodes.filter((n) => n.type === 'n8n-nodes-base.executeWorkflow').every((n) => n.onError === 'continueErrorOutput' && JSON.stringify(router.connections[n.name]).includes('responder_falla')));
+
+// 6g-6j: API para el agente de voz externo (US-23). Es el segundo webhook
+// público del prototipo; el de Telegram sigue siendo exclusivo del bot.
+const agente = wfs['US-23-api-agente.json'];
+const webhookAgente = agente.nodes.find((n) => n.type === 'n8n-nodes-base.webhook');
+check('6g el agente externo tiene su webhook POST /agente con respuesta propia',
+  !!webhookAgente && webhookAgente.parameters.httpMethod === 'POST' && webhookAgente.parameters.path === 'agente' &&
+  webhookAgente.parameters.responseMode === 'responseNode', webhookAgente && webhookAgente.parameters);
+const accionesAgente = agente.nodes.filter((n) => n.type === 'n8n-nodes-base.switch')
+  .flatMap((n) => (n.parameters.rules.values || []).map((r) => r.outputKey));
+check('6h el switch del agente cubre las 4 acciones', ['consulta', 'reserva', 'estado', 'salud'].every((a) => accionesAgente.includes(a)), accionesAgente);
+const destinosAgente = agente.nodes.filter((n) => n.type === 'n8n-nodes-base.executeWorkflow').map((n) => n.parameters.workflowId.value);
+check('6i el agente reutiliza US-04, US-05 y US-06 por id (sin duplicar lógica)',
+  destinosAgente.length === 3 && ['farmaciaUS04cons', 'farmaciaUS05rese', 'farmaciaUS06traz'].every((id) => destinosAgente.includes(id)), destinosAgente);
+const respuestasAgente = agente.nodes.filter((n) => n.type === 'n8n-nodes-base.respondToWebhook');
+check('6j toda rama del agente responde con Respond to Webhook (401, salud, error y 3 acciones)', respuestasAgente.length >= 6, respuestasAgente.length);
 
 // 7. Configuración del flujo
 check('7a todos apuntan a US-21 como flujo de errores', archivos.filter((f) => !f.startsWith('US-21')).every((f) => wfs[f].settings && wfs[f].settings.errorWorkflow === 'farmaciaUS21aler'));

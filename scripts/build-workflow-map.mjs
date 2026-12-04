@@ -20,7 +20,8 @@ const ORDEN = [
   'US-10-cron-expiracion.json',
   'US-20-aprobacion-recetas.json',
   'US-22-despacho-personal.json',
-  'US-21-alertas-errores.json'
+  'US-21-alertas-errores.json',
+  'US-23-api-agente.json'
 ];
 
 const DESCRIPCIONES = {
@@ -63,6 +64,10 @@ const DESCRIPCIONES = {
   'US-21-alertas-errores.json': {
     titulo: 'Alertas de error',
     resumen: 'Si un flujo falla, avisa al equipo con el workflow, el nodo y el enlace a la ejecución.'
+  },
+  'US-23-api-agente.json': {
+    titulo: 'API para agente de voz externo',
+    resumen: 'Expone por HTTP la consulta de stock, la reserva y el estado del pedido para un agente de voz (Jarvis), reutilizando los flujos de Telegram y devolviendo el texto de la respuesta en JSON.'
   }
 };
 
@@ -77,7 +82,8 @@ const TYPE_META = {
   'n8n-nodes-base.googleDrive': { cat: 'Drive', color: '#9a6700' },
   'n8n-nodes-base.executeWorkflowTrigger': { cat: 'Entrada', color: '#0969da' },
   'n8n-nodes-base.executeWorkflow': { cat: 'Deriva', color: '#8250df' },
-  'n8n-nodes-base.switch': { cat: 'Decisión', color: '#bc4c00' }
+  'n8n-nodes-base.switch': { cat: 'Decisión', color: '#bc4c00' },
+  'n8n-nodes-base.respondToWebhook': { cat: 'Respuesta', color: '#0969da' }
 };
 
 const NODE_LABELS = {
@@ -155,7 +161,27 @@ const NODE_LABELS = {
   if_entrega: '¿Es entrega?',
   reply_staff: 'Responde al personal',
   aviso_farmaceutico: 'Prepara el aviso',
-  notify_pharmacist: 'Avisa al farmacéutico'
+  notify_pharmacist: 'Avisa al farmacéutico',
+  webhook_agente: 'Recibe al agente',
+  validar_acceso: 'Valida el secreto',
+  si_autorizado: '¿Está autorizado?',
+  derivar_accion: '¿Qué acción pide?',
+  preparar_consulta: 'Prepara la consulta',
+  llamar_us04: 'Consulta de stock',
+  extraer_consulta: 'Extrae la respuesta',
+  preparar_estado: 'Prepara el estado',
+  llamar_us06: 'Estado del pedido',
+  extraer_estado: 'Extrae la respuesta',
+  preparar_reserva: 'Prepara la reserva',
+  llamar_us05: 'Reserva',
+  extraer_reserva: 'Extrae código y respuesta',
+  responder_salud: 'Responde salud',
+  responder_error_entrada: 'Responde el error',
+  responder_error: 'Responde el error',
+  responder_401: 'Rechaza (401)',
+  responder_consulta: 'Responde al agente',
+  responder_estado: 'Responde al agente',
+  responder_reserva: 'Responde al agente'
 };
 
 function labelFor(name) {
