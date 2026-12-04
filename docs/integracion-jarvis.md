@@ -429,3 +429,48 @@ determinísticos** y, si no pasa nada, no consume tokens.
 - La memoria es solo en RAM (no sobrevive reinicios).
 - `llamar_al_usuario` y `crear_reserva` ejecutan acciones **reales** (llamada y reserva).
 - Cada mensaje no-comando hace de 1 a 4 llamadas al LLM (mismo modelo que la voz).
+
+---
+
+## 8. Arquitectura del agente de voz (Deepgram vs NVIDIA NIM)
+
+En una llamada conviven tres piezas con responsabilidades separadas. El audio **nunca**
+viaja a NVIDIA: Deepgram convierte la voz en texto y es ese texto el que se envía al modelo.
+
+```mermaid
+sequenceDiagram
+  participant V as Vecino (teléfono)
+  participant J as Jarvis (VM, SIP)
+  participant DG as Deepgram Voice Agent
+  participant NIM as NVIDIA NIM (LLM)
+  participant N8N as n8n / Google Sheets
+  V->>J: audio RTP
+  J->>DG: audio 8 kHz (mulaw)
+  DG->>DG: STT (nova-3, español) + detección de turno
+  DG->>NIM: transcripción (OpenAI-compatible, BYO-LLM)
+  NIM-->>DG: respuesta en streaming (o function call)
+  DG->>J: FunctionCallRequest (stock/reserva/estado)
+  J->>N8N: API de herramientas US-23
+  N8N-->>J: resultado (JSON)
+  J->>DG: FunctionCallResponse
+  DG->>NIM: resultado de la herramienta
+  NIM-->>DG: respuesta final
+  DG->>V: TTS (Aura-2, español)
+```
+
+| Función | Responsable | Detalle en la v0.1 |
+|---|---|---|
+| Oír (STT) | **Deepgram** | `nova-3`, español |
+| Turnos, interrupciones y barge-in | **Deepgram** | Detección de fin de turno y confirmación de turno |
+| Pensar / redactar | **NVIDIA NIM** | BYO-LLM de Deepgram, modelo de voz `stepfun-ai/step-5-preview` |
+| Hablar (TTS) | **Deepgram** | `aura-2-javier-es`; saludo y frase de espera pre-sintetizados |
+| Ejecutar acciones | **Jarvis (VM)** | `FunctionCallRequest` → API US-23 → Google Sheets |
+| Contexto del turno | **Jarvis (VM)** | Prompt con catálogo (foto del inventario) y memoria reciente del chat |
+
+Notas de operación:
+- El chat de Telegram usa otro modelo NIM (`thinkingmachines/inkling-2-small`) por latencia,
+  pero las mismas herramientas y el mismo contexto de catálogo/memoria.
+- La memoria persistente de conversación vive en `/var/lib/jarvis/contexto.json` (últimos 12
+  mensajes por persona, permisos 600) y se inyecta en el prompt de la llamada.
+- Los datos de negocio (stock, pedidos, bitácora) viven en Google Sheets; la conversación no se
+  escribe allí, solo las acciones de negocio (reserva, aprobación, despacho, expiración).
