@@ -474,3 +474,25 @@ Notas de operación:
   mensajes por persona, permisos 600) y se inyecta en el prompt de la llamada.
 - Los datos de negocio (stock, pedidos, bitácora) viven en Google Sheets; la conversación no se
   escribe allí, solo las acciones de negocio (reserva, aprobación, despacho, expiración).
+
+
+---
+
+## 9. Harness de contexto del agente (voz y chat)
+
+Un único módulo (`src/jarvis/contexto.py`, en el proyecto del agente) arma lo que «sabe» la IA,
+para que el chat de Telegram y la llamada respondan igual y **sin guion fijo**:
+
+1. **Hechos de la farmacia**: identidad, dirección (Av. Grecia 8735), sectores de despacho,
+   plazo de 12 h, envío de receta, pago en Tesorería, urgencias (SAMU 131). Si un dato no está
+   confirmado (por ejemplo el horario), el agente lo dice con honestidad en vez de inventarlo.
+2. **Foto del catálogo**: 16 productos con precio y stock disponible, refrescada cada 20 s y
+   tras cada reserva.
+3. **Memoria de conversación**: últimas interacciones por persona (máximo 12, vencimiento 7 días),
+   inyectadas al abrir la llamada.
+
+Reglas de conversación: responder en orden libre lo que la persona pregunte, usar siempre las
+herramientas para stock/reserva/estado, no inventar datos, derivar cuando corresponda y no colgar
+por cuenta propia. El chat reintenta una vez si el proveedor falla de forma transitoria.
+
+Evidencia de la auditoría sin guion (15/15): [`docs/evidencia/integracion/auditoria-final-2026-12-04.md`](evidencia/integracion/auditoria-final-2026-12-04.md).
