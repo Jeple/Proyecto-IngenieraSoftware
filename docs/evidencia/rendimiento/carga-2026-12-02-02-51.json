@@ -1,0 +1,50 @@
+{
+  "fecha": "2026-12-02T02:51:09.594Z",
+  "consultas": {
+    "n": 20,
+    "p50_ms": 18418,
+    "p95_ms": 48800,
+    "max_ms": 50243,
+    "min_ms": 2678,
+    "respondidas": 20,
+    "solicitadas": 20
+  },
+  "reservas": {
+    "n": 20,
+    "p50_ms": 118505,
+    "p95_ms": 223512,
+    "max_ms": 236878,
+    "min_ms": 10327,
+    "respondidas": 20,
+    "solicitadas": 20,
+    "duracion_total_s": 251
+  },
+  "verificacion": {
+    "reservas_creadas": 16,
+    "codigos": [
+      "FAR-0001",
+      "FAR-0002",
+      "FAR-0003",
+      "FAR-0004",
+      "FAR-0005",
+      "FAR-0006",
+      "FAR-0007",
+      "FAR-0008",
+      "FAR-0009",
+      "FAR-0010",
+      "FAR-0011",
+      "FAR-0012",
+      "FAR-0013",
+      "FAR-0014",
+      "FAR-0015",
+      "FAR-0016"
+    ],
+    "stock_real": 20,
+    "stock_reservado_final": 16,
+    "suma_reservada": 16,
+    "filas_bitacora": 16,
+    "sobreventa": 0,
+    "actualizaciones_perdidas": false,
+    "cumple": true
+  }
+}

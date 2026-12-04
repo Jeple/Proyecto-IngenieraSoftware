@@ -1,0 +1,96 @@
+{
+  "fecha": "2026-12-02T02:22:33.761Z",
+  "n": 21,
+  "respondidas": 21,
+  "p50_ms": 1605,
+  "p95_ms": 2223,
+  "max_ms": 2695,
+  "meta_ms": 2500,
+  "cumple": true,
+  "muestras": [
+    {
+      "consulta": "pregavalina 75",
+      "ms": 2189
+    },
+    {
+      "consulta": "losartan 50",
+      "ms": 2223
+    },
+    {
+      "consulta": "escitalopram 10",
+      "ms": 1813
+    },
+    {
+      "consulta": "melatonina 3",
+      "ms": 1581
+    },
+    {
+      "consulta": "celecoxib 200",
+      "ms": 1516
+    },
+    {
+      "consulta": "neurogab 75",
+      "ms": 1526
+    },
+    {
+      "consulta": "esciprax 20",
+      "ms": 1516
+    },
+    {
+      "consulta": "vitalmax",
+      "ms": 1641
+    },
+    {
+      "consulta": "hola, ¿hay lexamind 10?",
+      "ms": 1476
+    },
+    {
+      "consulta": "paracetamol 500",
+      "ms": 1694
+    },
+    {
+      "consulta": "pregavalina 75",
+      "ms": 1674
+    },
+    {
+      "consulta": "losartan 50",
+      "ms": 2695
+    },
+    {
+      "consulta": "escitalopram 10",
+      "ms": 2067
+    },
+    {
+      "consulta": "melatonina 3",
+      "ms": 1977
+    },
+    {
+      "consulta": "celecoxib 200",
+      "ms": 1532
+    },
+    {
+      "consulta": "neurogab 75",
+      "ms": 1574
+    },
+    {
+      "consulta": "esciprax 20",
+      "ms": 1605
+    },
+    {
+      "consulta": "vitalmax",
+      "ms": 1605
+    },
+    {
+      "consulta": "hola, ¿hay lexamind 10?",
+      "ms": 1540
+    },
+    {
+      "consulta": "paracetamol 500",
+      "ms": 1645
+    },
+    {
+      "consulta": "pregavalina 75",
+      "ms": 1561
+    }
+  ]
+}
