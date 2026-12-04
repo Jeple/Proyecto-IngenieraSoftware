@@ -16,7 +16,7 @@ La Farmacia Comunitaria de Peñalolén atiende a **43.089 usuarios** inscritos y
 
 | Componente | Rol | Capa gratuita |
 |---|---|---|
-| n8n 2.44.2 (Docker) | Orquestación de los workflows de negocio (9 flujos) | Self-hosted con imagen oficial; sin costo de licencia |
+| n8n 2.44.2 (Docker) | Orquestación de los workflows de negocio (10 flujos, incluida la API del agente externo) | Self-hosted con imagen oficial; sin costo de licencia |
 | Telegram Bot API | Canal de mensajería del vecino y del personal | Gratis: mensajes ilimitados mediante un bot |
 | Google Sheets | Base de datos operativa (catálogo, inventario, órdenes) | Incluida con cuenta de Google |
 | Google Drive | Resguardo de recetas médicas (permisos restringidos) | Incluida con cuenta de Google |
@@ -36,10 +36,10 @@ Nota de alcance: el prototipo se mantiene desacoplado de SAP (exclusión explíc
 ├── .env.example                    # Plantilla de variables (copiar a .env; lo hace levantar)
 ├── docker-compose.yml              # n8n 2.44.2 + túnel de Cloudflare (versiones fijadas)
 ├── secrets/                        # JSON de Google en local (no se versiona)
-├── workflows/                      # Exportes JSON de n8n: 9 flujos del alcance + 2 diferidos
+├── workflows/                      # Exportes JSON de n8n: 10 flujos del alcance + 2 diferidos
 ├── scripts/
 │   ├── local/                      # levantar, doctor, cargar-catalogo, E2E, mediciones
-│   ├── test-*.mjs                  # 13 suites (más la de la PWA: 422 pruebas)
+│   ├── test-*.mjs                  # 13 suites (más la de la PWA: 426 pruebas)
 │   ├── check_secrets.sh            # Escaneo de secretos y RUT (también en la CI)
 │   └── setup-sheets.gs, generate_seed.py, build-*.mjs
 ├── data/seed/                      # Datos sintéticos (CSV)
@@ -75,7 +75,7 @@ node scripts/local/cargar-catalogo.mjs --reiniciar                   # catálogo
 node scripts/local/doctor.mjs                                        # qué falta (sin mostrar secretos)
 ```
 
-Pruebas: `node scripts/correr-pruebas.mjs` (422 pruebas en 14 suites) y `node scripts/local/prueba-integracion.mjs` (n8n real con Telegram simulado, sin credenciales).
+Pruebas: `node scripts/correr-pruebas.mjs` (426 pruebas en 14 suites) y `node scripts/local/prueba-integracion.mjs` (n8n real con Telegram simulado, sin credenciales).
 
 ### Configuración manual (referencia histórica del Sprint 0)
 

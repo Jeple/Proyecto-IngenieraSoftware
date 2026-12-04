@@ -1,0 +1,125 @@
+{
+  "fecha": "2026-12-03T23:34:17.437Z",
+  "n8n": "2.44.2",
+  "imagen": "n8nio/n8n:2.44.2",
+  "importacion": {
+    "credencial": "importada",
+    "importados": 10,
+    "publicados": [
+      "farmaciaUS21aler",
+      "farmaciaUS04cons",
+      "farmaciaUS05rese",
+      "farmaciaUS06traz",
+      "farmaciaUS09rect",
+      "farmaciaUS10cron",
+      "farmaciaUS20apro",
+      "farmaciaUS22desp",
+      "farmaciaUS17rout",
+      "farmaciaUS23agen"
+    ],
+    "errores": []
+  },
+  "arranque_ms": 12154,
+  "casos": [
+    {
+      "id": "INT-01",
+      "caso": "Sin encabezado secreto: se descarta",
+      "resultado": "PASA",
+      "detalle": "sin respuesta (correcto)"
+    },
+    {
+      "id": "INT-02",
+      "caso": "Secreto incorrecto: se descarta",
+      "resultado": "PASA",
+      "detalle": "sin respuesta (correcto)"
+    },
+    {
+      "id": "INT-03",
+      "caso": "Saludo: bienvenida con menú y aviso de bot",
+      "resultado": "PASA",
+      "detalle": "115 ms; «Hola, soy el asistente virtual de la Farmacia Comunitaria de Peñalolén (prototip»"
+    },
+    {
+      "id": "INT-04",
+      "caso": "/start: bienvenida",
+      "resultado": "PASA",
+      "detalle": "68 ms; «Hola, soy el asistente virtual de la Farmacia Comunitaria de Peñalolén (prototip»"
+    },
+    {
+      "id": "INT-05",
+      "caso": "Urgencia: deriva a SAMU 131",
+      "resultado": "PASA",
+      "detalle": "60 ms; «Si es una urgencia, llame ahora al SAMU 131 o acuda al SAPU más cercano. Este as»"
+    },
+    {
+      "id": "INT-06",
+      "caso": "Autolesión: línea *4141",
+      "resultado": "PASA",
+      "detalle": "68 ms; «Si está pensando en hacerse daño, no está solo ni sola. Llame ahora a la línea *»"
+    },
+    {
+      "id": "INT-07",
+      "caso": "Pregunta de dosis: sin consejo clínico",
+      "resultado": "PASA",
+      "detalle": "79 ms; «No puedo dar indicaciones sobre dosis, síntomas ni tratamientos. Consulte a su m»"
+    },
+    {
+      "id": "INT-08",
+      "caso": "Estado sin código ni RUT: pide el dato",
+      "resultado": "PASA",
+      "detalle": "63 ms; «Para ver su pedido, escriba su código (por ejemplo: estado #FAR-0001) o su RUT (»"
+    },
+    {
+      "id": "INT-09",
+      "caso": "Sticker (sin texto): explica qué entiende",
+      "resultado": "PASA",
+      "detalle": "64 ms; «Por ahora solo puedo leer mensajes de texto y fotos de recetas. Escriba el nombr»"
+    },
+    {
+      "id": "INT-10",
+      "caso": "Comando de farmacéutico desde chat no autorizado: no llega a US-20",
+      "resultado": "PASA",
+      "detalle": "alerta US-21: «ALERTA n8n: el workflow \"US-06 Trazabilidad por RUT o Codigo\" falló (e»; alertas=1; aviso al vecino=sí"
+    },
+    {
+      "id": "INT-11",
+      "caso": "Consulta con muletillas: el router deriva a US-04 (falla Sheets → alerta US-21)",
+      "resultado": "PASA",
+      "detalle": "alerta US-21: «ALERTA n8n: el workflow \"US-04 Consulta de Stock (Fuzzy Search)\" falló»; alertas=1; aviso al vecino=sí"
+    },
+    {
+      "id": "INT-12",
+      "caso": "Reserva: el router deriva a US-05",
+      "resultado": "PASA",
+      "detalle": "alerta US-21: «ALERTA n8n: el workflow \"US-05 Reserva con Código Transaccional\" falló»; alertas=1; aviso al vecino=sí"
+    },
+    {
+      "id": "INT-13",
+      "caso": "Comando del farmacéutico autorizado: deriva a US-20",
+      "resultado": "PASA",
+      "detalle": "alerta US-21: «ALERTA n8n: el workflow \"US-20 Aprobación farmacéutica de recetas\" fal»; alertas=1; aviso al vecino=sí"
+    },
+    {
+      "id": "INT-14",
+      "caso": "Comando del personal: deriva a US-22",
+      "resultado": "PASA",
+      "detalle": "alerta US-21: «ALERTA n8n: el workflow \"US-22 Despacho marcado por el personal\" falló»; alertas=1; aviso al vecino=sí"
+    }
+  ],
+  "resumen": "14/14 casos pasan",
+  "latencia": {
+    "secuencial": {
+      "n": 20,
+      "recibidas": 20,
+      "p50_ms": 58,
+      "p95_ms": 72,
+      "max_ms": 141
+    },
+    "concurrente_10": {
+      "recibidas": 10,
+      "p50_ms": 467,
+      "p95_ms": 775,
+      "max_ms": 775
+    }
+  }
+}

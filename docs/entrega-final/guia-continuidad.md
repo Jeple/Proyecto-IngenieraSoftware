@@ -7,7 +7,7 @@ Para el equipo que reciba este proyecto (otro curso, la Municipalidad o Transfor
 - **Versión:** v0.1.0, prototipo funcional con datos sintéticos ([CHANGELOG](../../CHANGELOG.md)).
 - **Qué hace:** consulta de stock y precio aunque el nombre esté mal escrito, reserva con código #FAR que aparta el stock, receta por foto con aprobación del químico farmacéutico, liberación de reservas a las 12 horas, estado del pedido solo para quien lo hizo y despacho marcado por el personal. Detalle para usuarios en el [manual de uso](manual-de-uso.md).
 - **Qué no hace (alcance firmado):** WhatsApp, agente de voz, app del conductor, pago en línea e integración con SAP.
-- **Calidad:** 422 pruebas automáticas en verde y CI en cada cambio. Mediciones y brechas en [calidad de la v0.1](calidad-v0.1.md).
+- **Calidad:** 426 pruebas automáticas en verde y CI en cada cambio. Mediciones y brechas en [calidad de la v0.1](calidad-v0.1.md).
 
 ## 2. Mapa del repositorio
 

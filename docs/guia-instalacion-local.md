@@ -5,7 +5,7 @@ Con esta guía, cualquier integrante del equipo levanta el prototipo completo en
 | Al terminar tendrá | Cómo se ve |
 |---|---|
 | Un bot de Telegram propio que responde | Le escribe "hola" y contesta con el menú |
-| n8n con los 9 flujos importados y publicados | <http://localhost:5678> |
+| n8n con los 10 flujos importados y publicados | <http://localhost:5678> |
 | Una planilla de Google con el catálogo sintético | 16 medicamentos ficticios |
 | Un túnel gratuito de Cloudflare | URL `https://…trycloudflare.com` que cambia en cada arranque |
 
@@ -128,7 +128,7 @@ Abra `.env` (en la raíz del proyecto) con el Bloc de notas y complete, **sin co
 Guarde y **vuelva a ejecutar el comando del paso 7**. Esta vez:
 
 1. levanta n8n (versión fijada 2.44.2);
-2. importa la credencial de Google (desde `secrets/service-account.json`) y los 9 flujos, y los publica;
+2. importa la credencial de Google (desde `secrets/service-account.json`) y los 10 flujos, y los publica;
 3. abre el túnel rápido de Cloudflare (sin cuenta);
 4. registra el webhook del bot con el secreto;
 5. corre el diagnóstico y muestra lo que falte.
@@ -167,7 +167,7 @@ El bot le avisa la cancelación y el stock reservado vuelve a 0.
 
 ## 11. Ver los flujos en n8n
 
-Abra <http://localhost:5678>. La primera vez pide crear un **usuario local** (correo y clave cualquiera; queda solo en su equipo). En **Workflows** están los 9 flujos publicados; en **Executions** se ve cada mensaje procesado, paso a paso. Las credenciales ya quedaron configuradas por el script: no hay que tocarlas.
+Abra <http://localhost:5678>. La primera vez pide crear un **usuario local** (correo y clave cualquiera; queda solo en su equipo). En **Workflows** están los 10 flujos publicados; en **Executions** se ve cada mensaje procesado, paso a paso. Las credenciales ya quedaron configuradas por el script: no hay que tocarlas.
 
 ## 12. Sin credenciales: solo mirar
 
