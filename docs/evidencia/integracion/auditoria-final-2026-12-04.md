@@ -146,3 +146,26 @@ guion**, **0 órdenes / 0 despachos / 0 bitácora**, memoria limpia. Paquete de 
 - **Datos y ejecuciones**: planilla 0/0/0, 16 productos, **1.211 ejecuciones n8n, 0 errores**.
 - **Dependencias externas**: OpenCode Go (mensual 75 % usado por pruebas, cuota suficiente),
   Deepgram con saldo, SIP gratuito con límite de llamada (a corregir con el ACK).
+
+## Causa definitiva del corte a los ~32 s (captura SIP)
+
+La captura del diálogo mostró el BYE enviado por el proxy con:
+
+```
+BYE sip:40.78.177.181:5060 SIP/2.0
+Reason: SIP;cause=408;text="no ACK received"
+```
+
+y, justo después de nuestro ACK del `200 OK`, un **`482 Loop Detected`**. Diagnóstico: aiosipua
+0.7.1 **no arma el route set del UAC con los `Record-Route` de la respuesta** (RFC 3261 §12.1.2);
+el ACK del 200 OK salía sin `Route`, el proxy no podía enrutarlo al teléfono y, tras ~32 s,
+cerraba la llamada con 408. Nuestro tope interno de duración no era la causa: es de **385 s**
+(fórmula con tarifa USD 0,07/min y cap USD 0,50).
+
+Correcciones en `voice/sip_transport.py`:
+1. `install_stale_challenge_guard` + `_ack_stale_challenge`: ACK de 401/407 estales (RFC 3261
+   §13.2.2.4), que antes quedaban sin ACK y el proxy retransmitía cada ~4 s.
+2. `install_record_route_ack_fix`: el ACK de 2xx ahora lleva el **Route set** de los
+   `Record-Route` de la respuesta (se usan las rutas `sip:` para UDP).
+
+Pendiente de validar con una llamada real >60 s tras el reinicio de las 12:30 UTC.
