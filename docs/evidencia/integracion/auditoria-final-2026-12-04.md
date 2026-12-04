@@ -56,3 +56,35 @@ preguntas libres, sin guion:
    la demo pueden llegar mensajes internos de `@Farman8nBot` a tu chat.
 3. Memoria de conversación: últimas 12 interacciones por persona, vencimiento 7 días; lo hablado
    en la llamada no se guarda aún en la memoria.
+
+---
+
+## Actualización 08:45 · proveedores de IA separados (voz y chat)
+
+Se migró el "cerebro" del chat a **OpenCode Go + DeepSeek V4.1 Flash 1017** y se mantuvo la
+voz en **NVIDIA NIM nemotron-3.5-super-vl**, porque DeepSeek a través de Deepgram superó los
+30 s de "pensar" en pruebas reales (Deepgram da por caído al proveedor y corta la llamada).
+
+| Canal | Proveedor | Modelo | Latencia medida |
+|---|---|---|---|
+| Voz (llamadas) | NVIDIA NIM | `nvidia/nemotron-3.5-super-vl-120b-a12b` | consulta 6,0 s · reserva 8,1 s (harness Deepgram real) |
+| Chat (Telegram) | OpenCode Go | `deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1017) | 1,2–3,6 s por turno · reserva real 14–15 s |
+| Contexto de voz | — | hechos + memoria corta (sin foto del catálogo) | prompt compacto para bajar TTFT |
+
+Detalles técnicos añadidos al agente:
+
+- Soporte de `extra_headers` y `reasoning_effort` en el contrato LLM.
+- Cabecera `x-opencode-session` automática (OpenCode la exige; sin ella responde 400).
+- `User-Agent` propio (`farmacia-jarvis/1.0`).
+- Perfil persistente del vecino (nombre/RUT/dirección) separado de la memoria corta (12
+  mensajes, TTL 7 días), para que "me llamo Pedro" no se pierda al recortar el historial.
+- Fallback: `LLM_*` configura la voz y `CHAT_LLM_*` el chat; copia de la configuración NIM
+  anterior en `/etc/jarvis/jarvis.env.bak-nim`.
+
+### Resultado de la auditoría final (con esta configuración)
+
+- Ambiente: **25/25 OK**.
+- Batería de IA sin guion: **15/15 OK** (chat con OpenCode DeepSeek + herramientas reales).
+- Voz (Deepgram real, contexto compacto): consulta con herramienta 6,0 s; reserva 8,1 s.
+- Datos: planilla limpia (0 órdenes / 0 despachos / 0 bitácora).
+- Paquete de integración: `integracion-farmacia-20261204i.tgz` (hash verificado).

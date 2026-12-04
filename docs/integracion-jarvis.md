@@ -496,3 +496,21 @@ herramientas para stock/reserva/estado, no inventar datos, derivar cuando corres
 por cuenta propia. El chat reintenta una vez si el proveedor falla de forma transitoria.
 
 Evidencia de la auditoría sin guion (15/15): [`docs/evidencia/integracion/auditoria-final-2026-12-04.md`](evidencia/integracion/auditoria-final-2026-12-04.md).
+
+
+---
+
+## 10. Proveedores de IA de la demo (voz y chat separados)
+
+| Canal | Proveedor | Modelo | Configuración |
+|---|---|---|---|
+| Voz | NVIDIA NIM | `nvidia/nemotron-3.5-super-vl-120b-a12b` | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` |
+| Chat | OpenCode Go | `deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1017) | `CHAT_LLM_BASE_URL`, `CHAT_LLM_API_KEY`, `CHAT_LLM_MODEL` |
+| Esfuerzo | — | `reasoning_effort=low` en chat | `CHAT_REASONING_EFFORT` |
+
+OpenCode exige la cabecera `x-opencode-session` (el cliente la añade por conversación) y un
+`User-Agent` propio; el contrato LLM soporta cabeceras extra y esfuerzo de razonamiento.
+El chat de Draft/Telegram y la voz usan el **mismo contexto de hechos y herramientas**, pero
+el prompt de voz va compacto (sin la foto del catálogo) para minimizar la latencia.
+Fallback: `LLM_*` y `CHAT_LLM_*` son independientes; existe copia de la configuración anterior
+en `/etc/jarvis/jarvis.env.bak-nim`.
